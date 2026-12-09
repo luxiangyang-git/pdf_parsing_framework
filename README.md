@@ -42,6 +42,8 @@ $PY = "<bootstrap 输出的 python.exe>"
 > **看真实案例**：[`08_Cases/README.md`](08_Cases/README.md) 收录 6 个可对着 PDF 页码复现的案例
 > （表头合并、图框上界、表头重建、扫描件边界、中文路径自举、Gold Standard 评测），
 > 附 10 篇原始语料与 13 张核对图。上面那条命令已用案例语料实测 **PASS 12/12**。
+> 想直接看**解析结果的最终样子**？看 [`08_Cases/output_samples/`](08_Cases/output_samples/)：
+> 实跑生成的文本、表格（含修复后的合并表头）、图、公式样本，共 319 KB。
 
 ### 验证安装是否成功（发布冒烟测试）
 
@@ -99,8 +101,9 @@ PDF_Parsing_Framework/
 │   ├── evaluation_metrics.py         P/R/F1、CER、单元格准确率
 │   └── benchmark_report.md           首轮 13/19 通过，含边界说明
 ├── 07_Outputs/                       raw / processed / validated / reports
-├── 08_Cases/                         ★ 6 个可复现案例 + 10 篇语料 + 13 张核对图
+├── 08_Cases/                         ★ 6 个可复现案例 + 10 篇语料 + 13 张核对图 + 输出样本
 │   ├── case_01..06_*.md              现象 → 根因 → 修复 → 验证 → 教训
+│   ├── output_samples/               ★ 实跑产物样本：文本 / 表格 / 图 / 公式（先看这个）
 │   ├── raw_pdfs/                     10 篇 PDF（版权见该目录 README）
 │   └── review/                       蓝=表 / 绿=图 / 橙=公式 / 灰=丢弃候选
 ├── framework_core.py                 配置、ID、溯源、IR、几何工具

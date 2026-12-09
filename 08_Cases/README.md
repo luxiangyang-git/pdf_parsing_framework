@@ -3,6 +3,8 @@
 本目录收录 **6 个可对着原始 PDF 复现的真实案例**，覆盖 P0/P1 缺陷修复、表头重建、扫描件能力边界、Windows 自举、Gold Standard 评测。
 每个案例都给出：**现象（含数值）→ 根因 → 修复 → 验证 → 可复用教训**，并指向 `raw_pdfs/` 中的具体页码和 `review/` 中的核对图。
 
+想直接看**最终结果长什么样**？去 [`output_samples/README.md`](output_samples/README.md)——里面有实跑生成的文本、表格、图、公式四类样本（共 319 KB）。
+
 ---
 
 ## 案例索引
@@ -15,6 +17,8 @@
 | 04 | [扫描件表格的能力边界](case_04_scan_limits.md) | DOC-002 p10/p14、DOC-005 p21 | MinerU 网格并格/串行 | ⚠️ 框架侧不可修 |
 | 05 | [中文路径下的环境自举](case_05_bootstrap.md) | `bootstrap.ps1` | venv 退出码假失败 | ✅ 改判 pip 可用性 |
 | 06 | [Gold Standard 评测落地](case_06_gold_standard.md) | 19 行标注 / 3 篇 13 页 | 无 GT 时指标是自证 | ✅ 13/19 通过 |
+
+另见 **[`output_samples/`](output_samples/README.md)**：从 DOC-010/013 实跑结果中挑出的文本、表格（含修复后的合并表头）、图、公式样本，直接展示最终产物。
 
 ---
 

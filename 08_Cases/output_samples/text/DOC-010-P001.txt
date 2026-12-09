@@ -1,0 +1,55 @@
+# DOC-010 第 1 页文本（按 reading_order 重排，直接取自 ir.jsonl 的 processed_content）
+
+工艺·技术·应用
+氧化镁形貌对取向硅钢磁性能的影响
+王  晨，付  骏，陈武山，罗朝林
+（福州大学 材料科学与工程学院，福建福州 350108）
+底层。采用扫描电子显微镜（SEM）、硅钢铁损测试仪等手段，研究初始颗粒形貌为球状、短棒状和薄片状的三
+种硅钢涂布用氧化镁对硅酸镁底层和取向硅钢磁性能的影响。结果表明，球状氧化镁团聚程度低，活性大，涂
+敷性好，形成的硅酸镁底层致密均匀，附着性好，硅钢铁损低，磁感应强度高。
+关键词：取向硅钢；氧化镁；硅酸镁底层；磁性能
+中图分类号：TM275            文献标识码：A            文章编号：1001-3830(2015)03-0044-03
+properties of grain-oriented silicon steel
+WANG Chen, FU Jun, CHEN Wu-shan, LUO Chao-lin 
+College of Materials Science and Engineering, Fuzhou University, Fuzhou 350108, China
+Abstract: Three kinds of magnesia (spherical, clubbed and lamellar) were used to form forsterite on the 
+grain-oriented silicon steel after high temperature annealing. Effects of primary particles morphology of magnesia on 
+the properties of the forsterite underlayer and grain-oriented silicon steel were investigated by SEM and iron loss tester. 
+The morphologies of magnesia primary particles were spherical, clubbed and lamellar. Results show that the spherical 
+magnesia has the lowest conglobation, the highest activity and the best coating performance, thus the forsterite with 
+finer homogeneous and good binding to the steel substrate can be obtained. The silicon steel used spherical magnesia 
+has the lowest iron loss and the highest magnetic induction intensity.
+Key words: grain-oriented silicon steel;  magnesia;  forsterite;  magnetic property 
+ 
+ 
+1 引言
+取向硅钢作为电力电子行业中重要的金属软
+磁材料，因其生产工艺复杂、需要严格控制的因素
+多，被称为特殊钢中的“艺术品”[1]。为了防止取向
+硅钢在高温退火时发生粘结，通常在其表面涂布一
+层氧化镁作隔离剂。高温退火过程MgO 与钢带表
+面SiO2 发生化学反应形成硅酸镁（Mg2SiO4）底层，
+该底层是取向硅钢绝缘涂层的重要组成部分，对硅
+钢表观质量和最终性能有很大影响[2-4]。生产中对
+MgO 的纯度、活性、粒度、水化性等指标有特殊
+的要求，所以需生产硅钢专用的氧化镁。生产硅钢
+收稿日期：2014-04-08    修回日期：2014-12-08
+基金项目：国家自然科学基金资助项目（51001027）
+通讯作者： 王晨   E-mail：msewang@fzu.edu.cn
+44                                                                       J Magn Mater Devices  Vol 46  No 3
+摘  要：采用球状、短棒状和薄片状的三种氧化镁配制成涂液涂布于取向硅钢板，经高温退火形成硅酸镁
+Effect of particle morphology of magnesia on the magnetic
+专用氧化镁的原料主要有菱镁矿、白云石、海水或
+盐湖卤水、含镁工业副产品等，传统的制备方法主
+要有以卤水为原料的卤水-碳铵法、以白云石为原
+料的碳化法等，近年来也有许多新工艺、新方法的
+报道[5-6]。不同的原料、工艺生产出来的氧化镁的
+初始颗粒形貌有很大区别，而颗粒形貌直接关系到
+硅酸镁底层的质量，进而影响硅钢的磁性能，但目
+前还缺乏关于颗粒形貌如何影响取向硅钢磁性能
+的研究。本实验研究了不同初始颗粒形貌的硅钢氧
+化镁对底层及磁性能的影响，对取向硅钢生产中如
+何选择氧化镁有一定的参考意义。
+2 实验材料及方法
+选用三种化学成分基本一致但初始颗粒形貌不
+同的硅钢专用氧化镁，它们的取材分别来自于三家
