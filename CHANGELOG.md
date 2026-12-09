@@ -316,3 +316,20 @@ README 一半是变更日志、没有"从装环境到看结果"的操作手册�
 
 **GT 待更新**：DOC-010 表2/表3 与 DOC-002 p22 图1-2 修复后应从 `unclear` 改回 `specific`，
 其 `cells_json` / `n_rows` / `bbox` 需按新输出重填（待人工确认后写入）。
+
+---
+
+### 0.6.6 → 0.6.6-cases（2026-12-10，案例包随仓库发布）
+
+代码未变，新增可复现交付物：
+
+| 变更 | 说明 |
+|---|---|
+| 新增 `08_Cases/` | 6 个案例研究：P0 colspan、P1 图框上界、表头重建、扫描件能力边界、中文路径自举、Gold Standard 评测 |
+| 案例语料 | `08_Cases/raw_pdfs/` 收录 10 篇原始 PDF（179 MB），文件名保持 `文献NNN.pdf` 以兼容 `--pdf-dir` / `smoke_test.py` |
+| 核对图 | `08_Cases/review/` 收录 13 张 overlay PNG（蓝=表 / 绿=图 / 橙=公式 / 灰=丢弃候选） |
+| 文档同步 | `README.md` 增加案例入口；"语料不随框架发布"改为"代码 MIT、数据各自版权"；冒烟测试命令改为可直接指向案例语料 |
+| 实测验证 | `smoke_test.py --pdf-dir 08_Cases/raw_pdfs` → **PASS 12/12** |
+
+**许可边界**：框架代码 MIT；`raw_pdfs/` 中的 PDF 各有原始版权，不因随仓库发布而变为 MIT，
+仅供复现解析行为，再分发需自行确认授权（详见 `08_Cases/raw_pdfs/README.md`）。

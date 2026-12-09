@@ -39,6 +39,10 @@ $PY = "<bootstrap 输出的 python.exe>"
 
 完整操作手册（语料怎么放、四种跑法、产物含义、A/B/C 口径、故障排查）见 **`RUNBOOK.md`**。
 
+> **看真实案例**：[`08_Cases/README.md`](08_Cases/README.md) 收录 6 个可对着 PDF 页码复现的案例
+> （表头合并、图框上界、表头重建、扫描件边界、中文路径自举、Gold Standard 评测），
+> 附 10 篇原始语料与 13 张核对图。上面那条命令已用案例语料实测 **PASS 12/12**。
+
 ### 验证安装是否成功（发布冒烟测试）
 
 ```powershell
@@ -47,7 +51,14 @@ $PY = "<bootstrap 输出的 python.exe>"
 # 全 PASS 输出 "PASS 12/12"；退出码 0=通过，1=失败
 ```
 
-语料不随框架发布，需自备两篇 PDF 并放到同一目录；`--pdf-dir` 指过去即可。
+仓库已附 **10 篇案例语料**（`08_Cases/raw_pdfs/`），可直接指过去：
+
+```powershell
+& $PY 06_Benchmark\smoke_test.py --pdf-dir 08_Cases\raw_pdfs
+# 预期 PASS 12/12（已实测）
+```
+
+若不取案例语料，也可自备 `文献010.pdf` / `文献013.pdf` 放到同一目录。
 
 ---
 
@@ -84,10 +95,14 @@ PDF_Parsing_Framework/
 │   └── quality_report.py
 ├── 06_Benchmark/
 │   ├── test_documents/manifest.csv   10 篇基准集
-│   ├── ground_truth/                 标注规范 + 空模板（尚未标注）
+│   ├── ground_truth/                 规范 + 19 行标注 + 审核单模板
 │   ├── evaluation_metrics.py         P/R/F1、CER、单元格准确率
-│   └── benchmark_report.md           当前状态：no_ground_truth
+│   └── benchmark_report.md           首轮 13/19 通过，含边界说明
 ├── 07_Outputs/                       raw / processed / validated / reports
+├── 08_Cases/                         ★ 6 个可复现案例 + 10 篇语料 + 13 张核对图
+│   ├── case_01..06_*.md              现象 → 根因 → 修复 → 验证 → 教训
+│   ├── raw_pdfs/                     10 篇 PDF（版权见该目录 README）
+│   └── review/                       蓝=表 / 绿=图 / 橙=公式 / 灰=丢弃候选
 ├── framework_core.py                 配置、ID、溯源、IR、几何工具
 ├── RUNBOOK.md                        ★ 操作手册（第一次用先看这个）
 ├── bootstrap.ps1                     一键建环境
@@ -156,9 +171,9 @@ PDF_Parsing_Framework/
 ## 七、许可与数据边界
 
 - 许可：MIT（见 `LICENSE`）。框架代码可自由复用/修改/再分发，保留版权声明即可。
-- 本框架只读 `Original-literature/` 下的 PDF；不复制、不修改原始文献。
-- **语料不随框架发布**：`Original-literature/` 中的 PDF 有各自版权，需使用者自行准备并遵守其授权。
-- 输出仅用于研究；引用数字时必须带 `run_id`。
+- **代码与数据许可分离**：框架代码是 MIT，但 `08_Cases/raw_pdfs/` 中的 10 篇 PDF **各有原始版权，不因收录而变为 MIT**。仅供复现本框架的解析行为，再分发前请自行确认授权（详见该目录 `README.md`）。
+- 本框架只读 PDF，不修改原始文献；`08_Cases/raw_pdfs/` 是供复现的案例副本。
+- 输出仅用于研究；引用数字时必须带 `run_id` 与样本边界（见 `08_Cases/case_06_gold_standard.md`）。
 - 历史解析目录（`文献文本提取/`、`文献图片/`、`文献表格/`、`文献公式/`）**只作对照，不被读写**；其中的 OCR 缓存是外部依赖，新环境无需具备也能跑文字层 PDF。
 
 ---
