@@ -1,0 +1,11 @@
+﻿document_id,pages,text_source,tables_new,figures,formulas,known_type,risk_covered,purpose
+DOC-001,81,text_layer,17,46,17,text_layer,续表/多级表头/图表混排,常规文字层基线
+DOC-002,72,paddleocr,0,17,1,scanned,整篇扫描/表格缺失,扫描件基线（表格应判 D）
+DOC-003,78,paddleocr,0,52,1,scanned,整篇扫描/图多,扫描件大样本
+DOC-005,76,paddleocr,14,29,0,hybrid,坏文字层/表题英文/编号复用,OCR+表格回归
+DOC-006,76,text_layer,32,26,20,text_layer,表格最密/公式多,表格与公式压力测试
+DOC-010,4,text_layer,2,5,0,text_layer,小样本/多栏,冒烟测试首选
+DOC-013,4,text_layer,2,3,4,text_layer,公式/短文档,公式锚定测试
+DOC-019,140,text_layer,3,87,25,text_layer,跨页组图缺失/大文档,大文档与跨页
+DOC-022,8,text_layer,5,6,0,text_layer,EDS 无框线表/表头错位,表格结构差样本
+DOC-023,13,text_layer,3,14,15,text_layer,英文文献,英文与公式

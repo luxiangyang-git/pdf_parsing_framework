@@ -1,0 +1,12 @@
+# 可选依赖（默认不装，框架会在缺失时降级而不是崩溃）
+#
+# 1) PaddleOCR：仅当 engines.ocr.allow_external=true 且本页无历史缓存时才会被调用。
+#    历史上由 PaddleOCR 3.7.0 产生缓存（engines.ocr.cache_version）。
+#    装它体积大（含 paddlepaddle），建议单独环境：
+#        pip install -r requirements-optional.txt
+# 2) MinerU 2.7.6（扫描件表格/图的内容增强）：必须装**独立环境**，
+#    再用一个 .bat 包装成启动器，路径填到 engines.mineru.launcher（或留 auto 自动探测）。
+#    安装与包装步骤见 RUNBOOK.md §6。
+
+paddleocr>=3.7,<4
+paddlepaddle>=3.0

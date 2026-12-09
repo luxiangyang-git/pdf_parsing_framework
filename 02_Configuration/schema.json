@@ -1,0 +1,84 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "pdf-parsing-framework/ir-record/v1",
+  "title": "IR record (one line of ir.jsonl)",
+  "description": "统一中间数据模型：每条记录 = 一个解析对象。口径依据 PDF-R1A 规范 v1.0.0。",
+  "type": "object",
+  "required": [
+    "element_id", "element_type", "document_id", "page_id", "page_number",
+    "parser_name", "parser_version", "extraction_run_id", "source_file_hash",
+    "quality_status", "review_status"
+  ],
+  "properties": {
+    "element_id": {"type": "string", "pattern": "^DOC-[0-9]{3}-P[0-9]{3}-(TX|TB|FG|EQ)[0-9]{2}$"},
+    "element_type": {"enum": ["text", "table", "figure", "formula"]},
+    "document_id": {"type": "string", "pattern": "^DOC-[0-9]{3}$"},
+    "page_id": {"type": "string", "pattern": "^DOC-[0-9]{3}-P[0-9]{3}$"},
+    "page_number": {"type": "integer", "minimum": 1},
+    "printed_page": {"type": ["string", "null"]},
+    "parser_name": {"enum": ["pymupdf_text", "paddleocr", "pymupdf_table", "pymupdf_figure_region", "pymupdf_formula_anchor", "mineru_formula", "manual_curation"]},
+    "parser_version": {"type": "string", "minLength": 1},
+    "extraction_run_id": {"type": "string", "pattern": "^RUN-[0-9]{8}-[0-9]{6}-[0-9A-F]{4}$"},
+    "source_file_hash": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "bounding_box": {
+      "oneOf": [
+        {"type": "null"},
+        {"type": "array", "minItems": 4, "maxItems": 4, "items": {"type": "number"}}
+      ]
+    },
+    "original_content": {},
+    "processed_content": {},
+    "quality_status": {"enum": ["A", "B", "C", "D"]},
+    "review_status": {"enum": ["pending", "auto", "reviewed", "rejected"]},
+    "confidence_extraction": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
+    "confidence_semantic": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
+    "legacy_id": {"type": ["string", "null"]},
+    "parent_id": {"type": ["string", "null"]},
+    "page_span": {"type": ["array", "null"], "minItems": 2, "maxItems": 2, "items": {"type": "integer"}},
+    "review_note": {"type": "string"},
+    "schema_errors": {"type": "array", "items": {"type": "string"}},
+
+    "char_start": {"type": "integer", "minimum": 0},
+    "char_end": {"type": "integer", "minimum": 0},
+    "block_no": {"type": "integer"},
+    "ocr_score": {"type": "number"},
+
+    "n_rows": {"type": "integer", "minimum": 1},
+    "n_cols": {"type": "integer", "minimum": 1},
+    "cells": {"type": "array", "items": {"type": "array", "items": {"type": "string"}}},
+    "channel": {"enum": ["ruled", "cell_grid", "text_cluster", "legacy_gap", "manual"]},
+    "score": {"type": "number"},
+    "table_title": {"type": ["string", "null"]},
+    "table_number": {"type": ["string", "null"]},
+    "caption_bbox": {"type": ["array", "null"], "minItems": 4, "maxItems": 4},
+    "continuation": {"type": "boolean"},
+
+    "figure_number": {"type": ["string", "null"]},
+    "caption": {"type": ["string", "null"]},
+    "source_type": {"enum": ["region_render", "scan_crop", "manual_rect", "embedded"]},
+    "image_path": {"type": "string"},
+    "image_size": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "integer"}},
+
+    "formula_number": {"type": ["string", "null"]},
+    "formula_type": {"type": ["string", "null"]},
+    "latex": {"type": ["string", "null"]}
+  },
+  "allOf": [
+    {
+      "if": {"properties": {"element_type": {"const": "text"}}},
+      "then": {"required": ["original_content"]}
+    },
+    {
+      "if": {"properties": {"element_type": {"const": "table"}}},
+      "then": {"required": ["cells", "n_rows", "n_cols", "bounding_box", "channel"]}
+    },
+    {
+      "if": {"properties": {"element_type": {"const": "figure"}}},
+      "then": {"required": ["image_path", "bounding_box", "caption"]}
+    },
+    {
+      "if": {"properties": {"element_type": {"const": "formula"}}},
+      "then": {"required": ["image_path", "bounding_box"]}
+    }
+  ]
+}

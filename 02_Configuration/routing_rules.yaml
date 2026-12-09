@@ -1,0 +1,51 @@
+# 文档分类与路由规则（由 layout_parser.routing 解释执行）
+# 规则自上而下匹配，命中即停；条件为字符串表达式，变量取自文档画像统计量。
+# 可用变量：
+#   page_count, median_chars_per_page, empty_page_ratio, image_page_ratio,
+#   line_page_ratio, two_column_ratio
+# 修改本文件后需在 01_Methodology/PDF分类与路由规范.md 记录变更。
+
+version: 1
+
+rules:
+  - id: R1_scanned
+    doc_type: scanned
+    when:
+      - "median_chars_per_page < 50"
+      - "image_page_ratio >= 0.8"
+    engines: [layout, ocr, table, figure, formula]
+    note: 纯扫描件；表格/公式仅做候选，不承诺完整
+
+  - id: R2_damaged_text
+    doc_type: hybrid
+    when:
+      - "median_chars_per_page >= 50"
+      - "median_chars_per_page < 200"
+      - "empty_page_ratio <= 0.2"
+    engines: [layout, text, ocr, table, figure, formula]
+    note: 文字层损坏；文本与 OCR 并存，按页取非空者
+
+  - id: R3_complex_two_column
+    doc_type: complex
+    when:
+      - "median_chars_per_page >= 200"
+      - "two_column_ratio >= 0.5"
+    engines: [layout, text, table, figure, formula]
+    note: 双栏/多栏；阅读顺序重排（layout_order）尚未实现，仅标记
+
+  - id: R4_text_layer
+    doc_type: text_layer
+    when:
+      - "median_chars_per_page >= 200"
+      - "empty_page_ratio <= 0.2"
+    engines: [layout, text, table, figure, formula]
+
+fallback:
+  doc_type: low_text
+  engines: [layout, text, ocr, table, figure, formula]
+
+# 逐篇覆盖（人工设定优先于规则）；键为 DOC-xxx
+overrides: {}
+# 示例：
+# overrides:
+#   DOC-005: [layout, ocr, table, figure, formula]
