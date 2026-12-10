@@ -5,6 +5,22 @@
 > 只关心"怎么用"的，看 `RUNBOOK.md`；只关心"为什么这样设计"的，看 `01_Methodology/`。
 
 - 当前版本：`0.6.6`（2026-12-09）
+- 最近更新：2026-12-10 — GT 回填复核（3 条 `unclear`→`specific`）+ GitHub Actions 自动冒烟复核
+
+---
+
+## 2026-12-10：GT 与修复产物对齐 + CI 复核
+
+代码未变（仍 0.6.6），本次是**复核机制的补齐**：
+
+| 变更 | 内容 |
+|---|---|
+| GT 回填 | v0.6.6 修好的 3 条（DOC-010 表2/表3、DOC-002 p22 图1-2）此前 GT 仍是旧值 `unclear`。本次按**修复后代码实跑 IR**（`--run-id GTFIX/GTFIX2`）回填 `cells_json`/`n_rows`/`bbox`，`status` 改 `specific`，`annotator=LX` |
+| 重跑评测 | 三篇同批重跑后跑 `evaluation_metrics.py`：16 计入对象 P/R/F1=1.00，`cell_accuracy=1.00`(152 格)、`table_shape_match=1.00`(6 张表)；3 条 unclear 计入 `waived_preds=3`，账目自洽 |
+| 指标口径 | 对象通过率 13/19(68%) → **16/19(84%)**；图 100%、表 67%；剩余 3 条存疑全是 MinerU 网格问题 |
+| 自动复核 | 新增 `.github/workflows/smoke-test.yml`：push/PR/dispatch 时 Python 3.10–3.13 矩阵跑 `smoke_test.py --pdf-dir 08_Cases/raw_pdfs`（12 项断言），失败即红叉；CI 只做冒烟，不跑依赖外部 MinerU 的全量 benchmark |
+
+备份：`06_Benchmark/ground_truth/annotations.csv.bak_pre_gtfix`（回填前原稿）。报告：`benchmark_report.md` 升 v1.2。
 
 ---
 

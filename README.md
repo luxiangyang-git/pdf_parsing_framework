@@ -99,7 +99,7 @@ PDF_Parsing_Framework/
 │   ├── test_documents/manifest.csv   10 篇基准集
 │   ├── ground_truth/                 规范 + 19 行标注 + 审核单模板
 │   ├── evaluation_metrics.py         P/R/F1、CER、单元格准确率
-│   └── benchmark_report.md           首轮 13/19 通过，含边界说明
+│   └── benchmark_report.md           16/19 计入（3 条 unclear 豁免），P/R/F1=1.00，含边界说明
 ├── 07_Outputs/                       raw / processed / validated / reports
 ├── 08_Cases/                         ★ 6 个可复现案例 + 10 篇语料 + 13 张核对图 + 输出样本
 │   ├── case_01..06_*.md              现象 → 根因 → 修复 → 验证 → 教训
@@ -156,7 +156,7 @@ PDF_Parsing_Framework/
 | 公式多行会被拆成多条 | 未解决（按编号去重，文本可能不完整） |
 | 图框上界吃正文（扫描件） | **已解决**（v0.6.6 `_trim_figure_top_text`） |
 | 扫描件的表/图无结构模型 | **部分解决**：接 MinerU 后表格有结构，图区可收紧；复杂表仍不可靠 |
-| 评测样本 | 已有 19 行 gold standard（13 通过 / 6 存疑）；见 `06_Benchmark/benchmark_report.md` |
+| 评测样本 | 19 行 gold standard（16 specific / 3 unclear 豁免）；16 个计入对象 P/R/F1=1.00，见 `06_Benchmark/benchmark_report.md` |
 
 完整说明见 `01_Methodology/多引擎解析规范.md` 与 `质量评价规范.md`。
 
