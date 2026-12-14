@@ -342,15 +342,74 @@ def jsonable(o: Any) -> Any:
     return str(o)
 
 
-def env_python(cfg: dict, key: str) -> str | None:
-    """取某个可选环境的解释器路径；"auto"/空 表示用当前解释器（仅 baseline 有意义）。
+# 可选环境在 auto 模式下的约定位置。相对 FRAMEWORK_ROOT 逐级向上探测，
+# 因此无论框架 clone 到哪里、环境放在框架内还是上方某级目录，都能自动找到。
+# 本机现有布局：框架在 <根>/test-1/ 下、环境在 <根>/_tools/ 下，命中 "../../_tools/..."。
+_ENV_HINTS: dict[str, tuple[str, ...]] = {
+    "ocr": (
+        "_tools/paddleocr/venv/Scripts/python.exe",
+        "_tools/paddleocr/venv/bin/python",
+        "_envs/paddleocr/Scripts/python.exe",
+        "_envs/paddleocr/bin/python",
+    ),
+}
 
-    换机器时不必再改绝对路径：`environments.baseline: auto` 即"就用跑脚本的这个 Python"。
+
+def _ascend_find(rel: str, start: Path | None = None, want_dir: bool = False,
+                 max_levels: int = 8) -> Path | None:
+    """从 start（默认框架根）逐级向上查找 <level>/<rel>。
+
+    命中文件（want_dir=False）或目录（want_dir=True）即返回绝对路径；找不到返回 None。
+    这是"可移植"的核心：不写死盘符/用户名，只约定相对位置。
     """
-    p = cfg.get("environments", {}).get(key)
-    if not p or str(p).strip().lower() == "auto":
-        return sys.executable if key == "baseline" else None
-    return str(p) if Path(p).is_file() else None
+    cur = (start or FRAMEWORK_ROOT).resolve()
+    for _ in range(max_levels):
+        cand = cur / rel
+        if (cand.is_dir() if want_dir else cand.is_file()):
+            return cand.resolve()
+        if cur.parent == cur:
+            break
+        cur = cur.parent
+    return None
+
+
+def env_python(cfg: dict, key: str) -> str | None:
+    """取某个可选环境的解释器路径；"auto" 表示按约定位置探测（或 baseline 用当前解释器）。
+
+    - `environments.baseline: auto` → 用跑脚本的这个 Python，换机器零配置。
+    - `environments.ocr: auto` → 按 _ENV_HINTS 向上探测，找不到即视为未配置
+      （文字层 PDF 完全不受影响；扫描件增强才需要它）。
+    - 填绝对路径 → 直接校验；填相对路径 → 相对框架根解析。
+    """
+    raw = str(cfg.get("environments", {}).get(key) or "").strip()
+    if key == "baseline" and (not raw or raw.lower() == "auto"):
+        return sys.executable
+    if not raw or raw.lower() == "auto":
+        for rel in _ENV_HINTS.get(key, ()):
+            hit = _ascend_find(rel)
+            if hit:
+                return str(hit)
+        return None
+    p = Path(raw)
+    if not p.is_absolute():
+        p = FRAMEWORK_ROOT / p
+    return str(p) if p.is_file() else None
+
+
+def detect_cache_home(cfg: dict) -> str | None:
+    """PaddleOCR 模型缓存目录；必须是纯 ASCII 路径（paddle C++ 层打不开中文路径）。
+
+    `auto` = 从框架根逐级向上找名为 paddle_models 的目录，且路径全 ASCII；
+    找不到返回 None，让 PaddleOCR 用自己的默认缓存位置。
+    也可在 engines.ocr.cache_home 直接填绝对路径覆盖。
+    """
+    raw = str(cfg.get("engines", {}).get("ocr", {}).get("cache_home") or "").strip()
+    if not raw or raw.lower() == "auto":
+        hit = _ascend_find("paddle_models", want_dir=True)
+        if hit and hit.as_posix().isascii():
+            return str(hit)
+        return None
+    return raw
 
 
 def ensure_dir(p: str | Path) -> Path:

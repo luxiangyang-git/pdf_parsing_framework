@@ -3,7 +3,7 @@
 面向专业科技文献的**多模态 PDF 解析与结构化数据提取**框架（可复用工作流封装）。
 把 Test-1 项目中已验证的解析逻辑收拢为：**画像 → 路由 → 多引擎 → 融合 → 统一 IR → 质检**。
 
-- 版本：`0.7.13`（2026-12-14）；0.1.0 首版见 2026-12-06
+- 版本：`0.7.14`（2026-12-14）；0.1.0 首版见 2026-12-06
 - 规范：`PDF-R1A 数据规范 v1.0.0`
 - 环境：独立 venv（Python 3.10+，PyMuPDF / PyYAML / Pillow，不继承系统包）；用 `bootstrap.ps1` 一键建
 - 范围：**只做 PDF 解析**，不做术语/属性/知识图谱；不修改任何历史解析目录
@@ -23,18 +23,27 @@
 
 ## 一、快速开始
 
+**刚 clone、没装任何环境？先看 [`QUICKSTART.md`](QUICKSTART.md)** —— 两次双击（一键安装 → 解析PDF），
+不需要改配置，文字层 PDF 开箱可用。
+
+命令行方式：
+
 ```powershell
-# 1) 建环境（一次）：找 Python → 建 venv → 装依赖 → 探测 MinerU
+# 1) 建环境（一次）：找 Python → 建 venv → 装依赖 → 探测可选工具
+#    默认建在仓库旁的 ..\_envs\pdf_r1a（bootstrap 会打印实际路径）
 powershell -ExecutionPolicy Bypass -File .\bootstrap.ps1
-# 记下输出的解释器路径
-$PY = "bootstrap 输出的 python.exe 完整路径"
 
-# 2) 冒烟（4 页文档，约 4 秒）
-& $PY 04_Pipeline\parsing_orchestrator.py --docs 010
+# 2) 冒烟（4 页文档，约 4 秒）；把 $PY 换成上一步输出的解释器路径
+$PY = "..\_envs\pdf_r1a\Scripts\python.exe"
+& $PY 06_Benchmark\smoke_test.py --pdf-dir "D:\你的语料目录"
+# 全 PASS 输出 PASS 12/12
 
-# 3) 看结果
-#    07_Outputs/reports/运行ID/quality.md   质量总表
-#    07_Outputs/processed/DOC-010/ir.jsonl 统一 IR（下游唯一需要的文件）
+# 3) 解析：双击「解析PDF.bat」，或命令行
+powershell -ExecutionPolicy Bypass -File .\run_pdf.ps1 -NoDialog -Files @("D:\path\文献010.pdf")
+
+# 4) 看结果
+#    08_Deliverables/运行ID/          给人看：正文txt / 表csv+xlsx / 图·公式截图 / 逐页图
+#    07_Outputs/reports/运行ID/quality.md   质量总表（A/B/C/D + 待办 + 抽检建议）
 ```
 
 完整操作手册（语料怎么放、四种跑法、产物含义、**质量报告怎么读（A/B/C/D 口径）**、故障排查）见 **`RUNBOOK.md`**。
@@ -95,17 +104,30 @@ $PY = "bootstrap 输出的 python.exe 完整路径"
 │   └── benchmark_report.md           当前状态：no_ground_truth
 ├── 07_Outputs/                       raw / processed / validated / reports（运行产物，不入库）
 ├── 08_Cases/                         案例库（6 个 case + output_samples/review；raw_pdfs 不入库）
-├── 08_Deliverables/                  ★ 交付视图（运行时生成、不入库）：每篇一文件夹
 ├── .github/workflows/smoke-test.yml  CI：每次 push 跑冒烟
 ├── framework_core.py                 配置、ID、溯源、IR、几何工具
-├── DEPENDENCIES.md                   依赖清单与版本锁（含可选环境的装法）
+├── QUICKSTART.md                     ★ 第一次用：两次双击跑起来
+├── DEPENDENCIES.md                   依赖清单与版本锁（含 MinerU / PaddleOCR 自行安装）
 ├── RUNBOOK.md                        ★ 操作手册（第一次用先看这个）
-├── bootstrap.ps1                     一键建环境
+├── 一键安装.bat                       双击：建 venv + 装依赖
+├── 解析PDF.bat                        双击：选 PDF → 解析
+├── run_pdf.ps1                        上面两个 bat 的实际逻辑（可移植，路径自动探测）
+├── bootstrap.ps1                     一键建环境（命令行版）
 ├── .gitignore                        运行产物 / 原始 PDF / 缓存 不入库
 ├── requirements.txt                  必需依赖（可选见 requirements-optional.txt，锁版本见 requirements-lock.txt）
-├── CHANGELOG.md                      版本与缺陷记录（D01–D62）
+├── CHANGELOG.md                      版本与缺陷记录（D01–D66）
 └── README.md
 ```
+
+**上面是 GitHub 仓库里实际存在的文件。** 下面这些是**运行时才生成、不入库**的目录，
+所以你在仓库页面看不到它们，不要以为漏了：
+
+| 目录 | 何时生成 | 内容 |
+|---|---|---|
+| `08_Deliverables/<运行号>/` | 解析时（`--export`） | 每篇一文件夹：正文 txt、表 csv/xlsx、图与公式截图、逐页图 |
+| `07_Outputs/<raw,processed,reports>/` | 解析时 | IR、证据库、质量报告 |
+| `_envs/pdf_r1a/` 或 `../_envs/pdf_r1a/` | 跑「一键安装.bat」时 | Python 虚拟环境（放仓库外/内均可，自动探测） |
+| `_runs/` | 解析时 | 每次运行的 `mapping.csv` |
 
 ---
 
@@ -178,4 +200,4 @@ v0.7.13 的最新交付（`DROP-20261213-170200`，5 篇 / 54 页）已按此口
 
 ## 八、版本与变更
 
-当前版本 `0.7.13`（2026-12-14）。完整的版本历史、每个版本修掉的缺陷（D01–D62）与根因分析见 **`CHANGELOG.md`**。
+当前版本 `0.7.14`（2026-12-14）。完整的版本历史、每个版本修掉的缺陷（D01–D66）与根因分析见 **`CHANGELOG.md`**。

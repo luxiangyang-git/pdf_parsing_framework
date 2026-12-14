@@ -3,7 +3,7 @@
 > 这份手册写给**第一次用的人**：照做即可跑通，不需要先读 `01_Methodology/`。
 > 想理解"为什么这么设计"，再去读方法学。
 
-- 适用版本：`0.7.0`
+- 适用版本：`0.7.14`
 - 平台：Windows（PowerShell）；Linux/macOS 除 bootstrap 外命令通用
 - 全流程只读原始 PDF，不修改、不复制
 
@@ -107,7 +107,7 @@ DOC-105,../../References/05.pdf
 
 | 参数 | 用途 |
 |---|---|
-| `--ocr` | 对**没有文字层**的页面调用外部 PaddleOCR（`environments.ocr` 已指向 `_tools\paddleocr`，模型在 `D:\CSU\paddle_models`） |
+| `--ocr` | 对**没有文字层**的页面调用外部 PaddleOCR（`environments.ocr: auto` 自动探测约定位置；模型目录见 `DEPENDENCIES.md` §3.3） |
 | `--corrections` | 额外产出表格校对表 `processed/<DOC>/corrections.csv`（表头重复/数字错序/空单元格/OCR 拼写候选） |
 | `--outputs-root <dir>` | 产物写到别处（做验证工作区、避免污染主输出时用） |
 | `--run-id <名字>` | 指定运行名，便于对照 |

@@ -4,7 +4,7 @@
 > 便于在 `01_Methodology/` 与验证报告里交叉引用。
 > 只关心"怎么用"的，看 `RUNBOOK.md`；只关心"为什么这样设计"的，看 `01_Methodology/`。
 
-- 当前版本：`0.7.13`（2026-12-13）
+- 当前版本：`0.7.14`（2026-12-14）
 
 ---
 
@@ -667,3 +667,22 @@ DOC-001 综合 B ← 表内容 B（填充 0.833 < A 要求 0.9），info：无�
 
 与 `audit_crops.py` 的分工写进 RUNBOOK：**质量报告**看"提取结果自洽性"（填充、行宽、墨迹、覆盖率），
 **裁切自检**看"框对不对"（是否框住正文、公式是否多行）；两者一起看才完整。
+
+### 0.7.13 → 0.7.14（2026-12-14，可移植：clone 下来就能用）
+
+用户诉求："让别人把这个拉去就能直接用"。旧版做不到：`parser_config.yaml` 写死
+`D:/CSU/硅钢/DEEPSEEK/_tools/...` 三处、`run_pdf.ps1` 假设框架固定在 `test-1\` 下、
+启动器只在 `_tools`（6.4 GB 环境）里而 `_tools` 不入库。
+
+| 变更 | 说明 |
+|---|---|
+| **D63** 配置去绝对路径 | `environments.ocr` / `engines.mineru.launcher` / `engines.ocr.cache_home` 全改为 `auto`；`mineru.launcher: auto` 原有探测即命中，OCR 缓存新增探测 |
+| **D64** 通用向上探测 | `framework_core._ascend_find()`：从框架根逐级向上找约定相对位置；`env_python('ocr')` 与新增 `detect_cache_home()` 都走它。本机三项 auto 实测命中原路径（ocr=`_tools/paddleocr`、cache=`D:/CSU/paddle_models`、mineru=`_tools/mineru`），**行为不变** |
+| **D65** 启动器入库 | 新增框架根 `run_pdf.ps1` + `解析PDF.bat` + `一键安装.bat`：不再假设固定上级，解释器按 `_envs → 旁 _envs → 旁 _tools → PATH` 探测；`-Files` 命名参数避免中文路径被 shell 拆词 |
+| **D66** 新人文档 | 新增 `QUICKSTART.md`（两次双击、零配置）；`DEPENDENCIES.md` §三重写为"约定位置 + 自行安装 MinerU/PaddleOCR"；README 目录树区分"仓库实有文件"与"运行时生成目录"，解答"GitHub 上为何没有 08_Deliverables、为何各目录 commit message 不同" |
+
+为什么环境不随仓库分发：MinerU 4.8 GB + PaddleOCR 930 MB，且 venv 内嵌创建时的绝对解释器路径，
+换机器必失效。故只分发代码，可选引擎各自安装、配置 `auto` 自动发现。
+
+回归：`smoke_test.py` **PASS 12/12**（元素数与 colspan/rowspan 与 0.7.13 基准一致）；
+新启动器端到端跑 DOC-010 得 290/3/5/0，与基线一致；三项 auto 探测命中原绝对路径。

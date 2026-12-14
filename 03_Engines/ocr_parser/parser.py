@@ -77,7 +77,7 @@ def _run_worker(cfg: dict, pdf: Path, pages: list[int], out_json: Path) -> dict:
         raise RuntimeError("ocr 环境未配置（environments.ocr），且本页无缓存")
     cmd = [py, str(WORKER), "--pdf", str(pdf), "--pages", ",".join(map(str, pages)),
            "--out", str(out_json)]
-    cache_home = cfg.get("engines", {}).get("ocr", {}).get("cache_home")
+    cache_home = core.detect_cache_home(cfg)
     env = dict(**__import__("os").environ)
     if cache_home:
         env["PADDLE_PDX_CACHE_HOME"] = str(cache_home)

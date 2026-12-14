@@ -4,7 +4,7 @@
 
 framework:
   name: PDF Parsing Framework
-  version: 0.7.13
+  version: 0.7.14
   spec_version: pdf-r1a-1.0.0
   description: 面向科技文献的多模态 PDF 解析与结构化数据提取框架
 
@@ -24,7 +24,9 @@ paths:
 #           只有"必须用另一个解释器跑主流程"时才填绝对路径。
 environments:
   baseline: auto
-  ocr: D:/CSU/硅钢/DEEPSEEK/_tools/paddleocr/venv/Scripts/python.exe   # 外部 OCR 环境（缺省不启用，见 allow_external）
+  # auto = 按约定位置探测（相对项目根），找不到就当"未配置"，文字层 PDF 不受影响。
+  # 约定位置见 framework_core._ENV_HINTS；也可填绝对路径覆盖。
+  ocr: auto
   mineru: null
 
 engines:
@@ -47,7 +49,7 @@ engines:
     gutter_cut: false           # 双栏扫描页按空白切掉右侧正文/参考文献列（会连子图标签一起切，默认关）
   mineru:
     enabled: false               # 扫描件表格内容增强；开启需要 MinerU 2.7.6 环境（可选）
-    launcher: D:/CSU/硅钢/DEEPSEEK/_tools/mineru/run_mineru.bat   # 绝对路径：环境已集中到 _tools，auto 只探测旧的 文献公式/_env 位置
+    launcher: auto                 # 按约定位置探测 run_mineru.bat/.sh（见 mineru_parser.resolve_launcher）；也可填绝对/相对路径
     method: ocr                  # auto|txt|ocr；扫描件用 ocr
     lang: auto                   # auto=按文字层中文字符占比判定（中文扫描件必须 ch，否则表格被切碎）
     lang_fallback: ch            # 纯扫描件无文字层、无法判定时使用
@@ -68,7 +70,9 @@ engines:
   ocr:
     cache_version: "3.7.0"     # 历史缓存由 PaddleOCR 3.7.0 产生
     allow_external: false      # 无缓存时是否调用独立 OCR 环境
-    cache_home: D:/CSU/paddle_models   # 必须是**纯 ASCII 路径**：paddle 的 C++ 层打不开含中文的模型文件（0xd0 解码失败 / NotFound）
+    # auto = 按约定位置探测一个纯 ASCII 的缓存目录（见 ocr_parser._resolve_cache_home），
+    # 也可直接填绝对路径。注意 paddle 的 C++ 层打不开含中文的路径（0xd0 / NotFound）。
+    cache_home: auto
     low_conf: 0.6
 
 routing:

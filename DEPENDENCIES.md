@@ -30,31 +30,59 @@ OCR 靠 **PaddleOCR 3.7.0 独立环境**（已接入配置，默认不启用；�
 
 > 这条此前**没有写进任何 requirements**，属于隐性依赖，本版补录。
 
-## 三、外部引擎（不 pip 进主环境，必须独立环境）
+## 三、外部引擎（可选，需自行安装；不进主环境）
 
-| 工具 | 版本 | 位置 | 触发条件 | 依赖体量 |
+**两者都不是"clone 就能用"**：MinerU 约 4.8 GB、PaddleOCR 约 930 MB，且 venv 内嵌创建时的绝对
+解释器路径，换机器不可用。因此只分发代码，各自安装。文字层 PDF 完全不需要这一节。
+
+| 工具 | 版本 | 触发条件 | 体量 | 框架如何找到它 |
 |---|---|---|---|---|
-| **MinerU** | 2.7.6 | `_tools\mineru\venv`（含 torch 2.15.0、torchvision 0.29.2、mineru_vl_utils 0.2.8；模型在 `_tools\mineru\modelscope`） | 加 `--mineru` **且** 该文档 `fullpage_image_ratio ≥ 0.5`（整页扫描） | 4.8 GB（含 torch + 模型权重） |
-| **PaddleOCR** | 3.7.0 | `_tools\paddleocr\venv`（930 MB）＋ 模型 `D:\CSU\paddle_models`（163 MB） | 加 `--ocr`，且该页无文字层/无缓存时才调用 | 已接入（`environments.ocr` 已填，默认 `allow_external: false`） |
+| **MinerU** | 2.7.6 | 加 `--mineru`，且整页扫描 (`fullpage_image_ratio ≥ 0.5`) | 4.8 GB（torch 2.15 + 模型） | `engines.mineru.launcher: auto` → 见下方约定位置 |
+| **PaddleOCR** | 3.7.0 | 加 `--ocr`，且该页无文字层/无缓存 | 930 MB + 模型 163 MB | `environments.ocr: auto` → 见下方约定位置 |
 
-调用方式（都不是 import，而是 subprocess）：
+### 3.1 约定位置（auto 自动探测，不用改配置）
 
-- MinerU：`_tools\mineru\run_mineru.bat` → `run_mineru.ps1` → `venv\Scripts\python.exe -c "from mineru.cli.client import main; main()" -p <pdf> -o <dir> -b pipeline -m ocr -l ch --source local`。
-  不用 `venv\Scripts\mineru.exe`：它是 uv trampoline，内嵌创建时的绝对解释器路径，**环境一搬迁就报 `uv trampoline failed to canonicalize script path`**。
-  配置里 `engines.mineru.launcher` 已写成绝对路径；`auto` 模式的探测顺序也补了 `../_tools/mineru/run_mineru.bat`。
-- PaddleOCR：`03_Engines/ocr_parser/parser.py` 用 `core.env_python(cfg,"ocr")` 取解释器，跑 `ocr_worker.py` 子进程。
+框架从**仓库根目录逐级向上**探测，命中第一个存在的即使用：
 
-**PaddleOCR 的四条硬约束**（2026-12-13 实测踩坑）：
+| 项 | 探测位置（相对仓库根，逐层向上找） | 解析代码 |
+|---|---|---|
+| MinerU 启动器 | `<层>/_tools/mineru/run_mineru.bat`、`<层>/tools/run_mineru.bat`、`文献公式/_env/run_mineru.bat` | `mineru_parser.resolve_launcher` |
+| OCR 解释器 | `<层>/_tools/paddleocr/venv/Scripts/python.exe`、`<层>/_envs/paddleocr/Scripts/python.exe` | `framework_core.env_python` |
+| OCR 模型缓存 | 名为 `paddle_models` 且路径**全 ASCII** 的目录 | `framework_core.detect_cache_home` |
 
-1. 模型必须放在**纯 ASCII 路径**（`D:\CSU\paddle_models`）：paddle 的 C++ 层打不开含中文的模型文件，报
-   `NotFound ...inference.json` 或 `UnicodeDecodeError 0xd0`，而且发生在 20 秒模型加载之后，极易误判为"环境坏了"。
-   对应 `engines.ocr.cache_home`。
-2. OCR 环境自身必须装 `pymupdf`：`ocr_worker.py` 先用它渲染页面（已装 2.2）。
-3. 运行前设 `CODEBUDDY_SAFE_DELETE_ENABLED=0`：paddlex 收尾清临时目录会撞沙箱删除钩子，子进程 exit=1，
-   报错只剩 "OCR skipped"。`_tools\run_pdf.ps1` 已自动设置。
-4. 外部 OCR 结果**不写回 `_ocr_cache`**，同一篇重跑会重算（约 9 秒/页）。
+找不到就视为"未配置"，主流程照常跑（扫描件相关能力不可用而已）。
 
-**当前配置下两者都未被自动调用**：`mineru.enabled: false`（靠 `--mineru` 临时开）、`environments.ocr: null` + `allow_external: false`（只读 `文献文本提取/_ocr_cache`）。
+### 3.2 自行安装 MinerU（扫描件表格/图区增强）
+
+1. 建独立环境并安装（官方方式，版本锁 2.7.6）：
+   ```powershell
+   python -m venv <一个纯 ASCII 路径>\mineru\venv
+   <...>\mineru\venv\Scripts\python.exe -m pip install "mineru==2.7.6"
+   ```
+2. 写一个 `run_mineru.bat` 放到约定位置（如仓库旁的 `_tools\mineru\`）：
+   ```bat
+   @echo off
+   "<mineru venv>\Scripts\python.exe" -c "from mineru.cli.client import main; main()" %*
+   ```
+   **不要用 venv 里的 `mineru.exe`**：它是 uv trampoline，内嵌创建时的绝对解释器路径，搬迁即报
+   `uv trampoline failed to canonicalize script path`。
+3. 首次运行会自动下载模型（约数 GB）。若 `mineru.json` 里有 `models-dir`，按实际模型位置修改。
+4. 加 `--mineru` 即可启用；`method: ocr`、`lang: auto` 已配好，中文扫描件会走 `ch`。
+
+### 3.3 自行安装 PaddleOCR（无文字层页面的正文）
+
+1. 独立环境装 `paddleocr==3.7.0`、`paddlepaddle==3.2.2`、`paddlex==3.7.2`，**另外还要装 `pymupdf`**
+   （`ocr_worker.py` 先用它渲染页面，已实测 2.1/2.2 可用）。
+2. 模型目录放在**纯 ASCII 路径**（例如 `D:\paddle_models`）：paddle 的 C++ 层打不开含中文的模型文件，
+   报 `NotFound ...inference.json` 或 `UnicodeDecodeError 0xd0`，且发生在 20 秒模型加载之后，极易误判。
+3. 把该 venv 放到约定位置（如 `<仓库旁>/_tools/paddleocr/venv/`），`ocr: auto` 会自动找到；
+   模型目录若不在向上探测范围内，在 `parser_config.yaml` 填 `engines.ocr.cache_home` 绝对路径覆盖。
+4. 加 `--ocr` 启用。启动器已自动设 `CODEBUDDY_SAFE_DELETE_ENABLED=0`（paddlex 收尾清临时目录
+   会撞沙箱删除钩子，否则子进程 exit=1、报错只剩 "OCR skipped"）。
+5. 外部 OCR 结果**不写回 `_ocr_cache`**，同一篇重跑会重算（约 9 秒/页）。
+
+**当前默认两者都不自动调用**：`mineru.enabled: false`、`allow_external: false`（只读历史缓存），
+靠 `--mineru` / `--ocr` 显式开启。
 
 ## 四、平台与运行环境
 
