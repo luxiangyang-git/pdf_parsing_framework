@@ -236,19 +236,55 @@ def _bbox_from_images(page, cap_block, pad: float = 3.0,
     （同页多图时，左右栏图注的 y 几乎相同，只能靠 x 距离分开）。
     扫描件整页就是一张大图，按面积占比排除，交给原逻辑。
     """
+    # 两个接口都要取：`get_image_info()` 只返回"可见放置"，会漏掉拼接图条带中的某几条
+    # （DOC-008 p1 的图由 7~8 条横向图像拼成，info 漏了最上面一条 → 图顶被切掉 180 刻度）。
+    bbs: list[list[float]] = []
     try:
-        infos = page.get_image_info()
+        for im in page.get_image_info():
+            bbs.append(list(im["bbox"]))
     except Exception:
-        return None
-    if not infos:
+        pass
+    try:
+        for x in page.get_images(full=True):
+            try:
+                r = page.get_image_bbox(x)
+                bbs.append([r.x0, r.y0, r.x1, r.y1])
+            except Exception:
+                continue
+    except Exception:
+        pass
+    if not bbs:
         return None
     page_area = page.rect.width * page.rect.height
-    imgs = [list(im["bbox"]) for im in infos
-            if (im["bbox"][2] - im["bbox"][0]) * (im["bbox"][3] - im["bbox"][1]) >= min_area]
+    imgs = [b for b in bbs
+            if (b[2] - b[0]) * (b[3] - b[1]) >= min_area
+            and (b[2] - b[0]) * (b[3] - b[1]) <= 0.7 * page_area]
     if not imgs:
         return None
     if max((b[2] - b[0]) * (b[3] - b[1]) for b in imgs) > 0.7 * page_area:
         return None                    # 整页扫描图：图像法无意义
+    # 拼接图：先把"上下紧贴"的条带合并成一整块，再判断它离图注多远。
+    # 旧实现直接按"离图注 >120pt 丢弃"，会把一张拼接图的上半部分当成"别处的图"
+    # （DOC-008 p1：7 条横条拼成一张折线图，顶部那条离图注 125pt 被丢掉 → 180 刻度被切）。
+    merged = True
+    while merged:
+        merged = False
+        for i in range(len(imgs)):
+            for j in range(len(imgs)):
+                if i == j:
+                    continue
+                a, b = imgs[i], imgs[j]
+                overlap = min(a[2], b[2]) - max(a[0], b[0])
+                if overlap < 0.5 * min(a[2] - a[0], b[2] - b[0]):
+                    continue
+                if abs(a[1] - b[3]) <= 2 or abs(b[1] - a[3]) <= 2:      # 上下紧贴
+                    imgs[i] = [min(a[0], b[0]), min(a[1], b[1]), max(a[2], b[2]), max(a[3], b[3])]
+                    imgs.pop(j)
+                    merged = True
+                    break
+            if merged:
+                break
+
     cap_cx = 0.5 * (cap_block[0] + cap_block[2])
     cap_w = max(1.0, cap_block[2] - cap_block[0])
     cands = []
@@ -283,6 +319,40 @@ def _bbox_from_images(page, cap_block, pad: float = 3.0,
     bbox = [min(b[0] for b in group) - pad, min(b[1] for b in group) - pad,
             max(b[2] for b in group) + pad, max(b[3] for b in group) + pad]
     return [round(v, 2) for v in core.clamp_bbox(bbox, page.rect)]
+
+
+def _cut_adjacent_text_column(page, bbox: list[float], blocks: list, min_h_ratio: float = 0.5) -> list[float]:
+    """图区右边界若越过"邻栏正文列"，就切到该列左缘。
+
+    起因（DOC-002 p3）：图注块横跨两栏（43→397），二栏页的"按图注收敛"直接把图区拉到 397，
+    把右栏参考文献整列框进图里；而真正的图体只到 x≈300。
+    判据：候选块必须①起始 x 在图区右侧 40% 之后 ②块高 ≥ 图区高的 55%（成列）
+    ③≥100 字符（正文/参考文献行，不是刻度标签）。
+    """
+    x0, y0, x1, y1 = bbox
+    w, hgt = x1 - x0, y1 - y0
+    if w < 60 or hgt < 60:
+        return bbox
+    cands = []
+    for b in blocks:
+        bx0, by0, bx1, by1 = b[0], b[1], b[2], b[3]
+        txt = (b[4] or "").strip()
+        if bx0 < x0 + 0.4 * w or bx0 >= x1:
+            continue
+        if (by1 - by0) < min_h_ratio * hgt:
+            continue
+        if len(txt) < 100:
+            continue
+        ov_top = max(by0, y0); ov_bot = min(by1, y1)
+        if ov_bot - ov_top < 0.35 * hgt:
+            continue
+        cands.append(bx0)
+    if not cands:
+        return bbox
+    cut = min(cands) - 4
+    if cut - x0 < 60:
+        return bbox
+    return [x0, y0, cut, y1]
 
 
 def figure_regions(page, cfg: dict, blocks: list | None = None,
@@ -383,6 +453,9 @@ def figure_regions(page, cfg: dict, blocks: list | None = None,
             col_x0 = min(col_x0, b[0] - 4)
             col_x1 = max(col_x1, b[2] + 4)
         bbox = core.clamp_bbox([col_x0, top + pad, col_x1, cap_top - pad], page.rect)
+        _cut = _cut_adjacent_text_column(page, bbox, blocks)   # 防止把邻栏整列正文框进来
+        column_cut = _cut[2] < bbox[2]
+        bbox = _cut
         # 文字层 PDF：嵌入图像自带精确 bbox，优先采用（见 _bbox_from_images 的实测反例）
         img_bb = _bbox_from_images(page, b, pad)
         if img_bb and img_bb[3] - img_bb[1] >= 30:
@@ -391,7 +464,7 @@ def figure_regions(page, cfg: dict, blocks: list | None = None,
             continue
         if not _region_has_content(page, bbox):
             continue
-        out.append({"bbox": [round(v, 2) for v in bbox],
+        out.append({"bbox": [round(v, 2) for v in bbox], "column_cut": column_cut,
                     "caption_bbox": [round(v, 2) for v in b[:4]],
                     "number": hit[1], "text": t[:160]})
     return out

@@ -22,10 +22,13 @@ def create_run(cfg: dict, documents: list[str], params: dict | None = None,
                run_id: str | None = None,
                pdf_paths: dict[str, str] | None = None) -> core.RunContext:
     import pymupdf
-    return core.RunContext(cfg, parser=parser or "orchestrator",
-                           parser_version=parser_version or str(pymupdf.VersionBind),
-                           documents=documents, params=params, run_id=run_id,
-                           pdf_paths=pdf_paths)
+    ctx = core.RunContext(cfg, parser=parser or "orchestrator",
+                          parser_version=parser_version or str(pymupdf.VersionBind),
+                          documents=documents, params=params, run_id=run_id,
+                          pdf_paths=pdf_paths)
+    # 记一笔"这次跑到哪个输出根"，否则用了 --outputs-root 之后下游按 run_id 找不到
+    core.register_outputs(ctx.run_id, core.out_root(cfg))
+    return ctx
 
 
 def audit_records(records: list[dict]) -> dict:

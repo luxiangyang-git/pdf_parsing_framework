@@ -39,9 +39,11 @@ SPAN_RE = re.compile(r'(colspan|rowspan)\s*=\s*"?(\d+)"?', re.I)
 
 # launcher=auto 时的约定探测位置（相对项目根 = 框架目录的上一级）
 _LAUNCHER_HINTS = (
+    "../_tools/mineru/run_mineru.bat",   # 环境集中到 <项目根上级>/_tools 后的位置
     "文献公式/_env/run_mineru.bat",
     "_env/run_mineru.bat",
     "tools/run_mineru.bat",
+    "../_tools/mineru/run_mineru.sh",
     "文献公式/_env/run_mineru.sh",
     "tools/run_mineru.sh",
 )

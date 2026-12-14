@@ -39,12 +39,6 @@ $PY = "<bootstrap 输出的 python.exe>"
 
 完整操作手册（语料怎么放、四种跑法、产物含义、A/B/C 口径、故障排查）见 **`RUNBOOK.md`**。
 
-> **看真实案例**：[`08_Cases/README.md`](08_Cases/README.md) 收录 6 个可对着 PDF 页码复现的案例
-> （表头合并、图框上界、表头重建、扫描件边界、中文路径自举、Gold Standard 评测），
-> 附 10 篇原始语料与 13 张核对图。上面那条命令已用案例语料实测 **PASS 12/12**。
-> 想直接看**解析结果的最终样子**？看 [`08_Cases/output_samples/`](08_Cases/output_samples/)：
-> 实跑生成的文本、表格（含修复后的合并表头）、图、公式样本，共 319 KB。
-
 ### 验证安装是否成功（发布冒烟测试）
 
 ```powershell
@@ -53,14 +47,7 @@ $PY = "<bootstrap 输出的 python.exe>"
 # 全 PASS 输出 "PASS 12/12"；退出码 0=通过，1=失败
 ```
 
-仓库已附 **10 篇案例语料**（`08_Cases/raw_pdfs/`），可直接指过去：
-
-```powershell
-& $PY 06_Benchmark\smoke_test.py --pdf-dir 08_Cases\raw_pdfs
-# 预期 PASS 12/12（已实测）
-```
-
-若不取案例语料，也可自备 `文献010.pdf` / `文献013.pdf` 放到同一目录。
+语料不随框架发布，需自备两篇 PDF 并放到同一目录；`--pdf-dir` 指过去即可。
 
 ---
 
@@ -97,15 +84,11 @@ PDF_Parsing_Framework/
 │   └── quality_report.py
 ├── 06_Benchmark/
 │   ├── test_documents/manifest.csv   10 篇基准集
-│   ├── ground_truth/                 规范 + 19 行标注 + 审核单模板
+│   ├── ground_truth/                 标注规范 + 空模板（尚未标注）
 │   ├── evaluation_metrics.py         P/R/F1、CER、单元格准确率
-│   └── benchmark_report.md           16/19 计入（3 条 unclear 豁免），P/R/F1=1.00，含边界说明
-├── 07_Outputs/                       raw / processed / validated / reports
-├── 08_Cases/                         ★ 6 个可复现案例 + 10 篇语料 + 13 张核对图 + 输出样本
-│   ├── case_01..06_*.md              现象 → 根因 → 修复 → 验证 → 教训
-│   ├── output_samples/               ★ 实跑产物样本：文本 / 表格 / 图 / 公式（先看这个）
-│   ├── raw_pdfs/                     10 篇 PDF（版权见该目录 README）
-│   └── review/                       蓝=表 / 绿=图 / 橙=公式 / 灰=丢弃候选
+│   └── benchmark_report.md           当前状态：no_ground_truth
+├── 07_Outputs/                       raw / processed / validated / reports（机器视角的证据库）
+├── 08_Deliverables/                  ★ 交付视图：每篇一个文件夹（正文 txt / 表 csv / 图·公式截图 / 逐页可视化）
 ├── framework_core.py                 配置、ID、溯源、IR、几何工具
 ├── RUNBOOK.md                        ★ 操作手册（第一次用先看这个）
 ├── bootstrap.ps1                     一键建环境
@@ -156,7 +139,7 @@ PDF_Parsing_Framework/
 | 公式多行会被拆成多条 | 未解决（按编号去重，文本可能不完整） |
 | 图框上界吃正文（扫描件） | **已解决**（v0.6.6 `_trim_figure_top_text`） |
 | 扫描件的表/图无结构模型 | **部分解决**：接 MinerU 后表格有结构，图区可收紧；复杂表仍不可靠 |
-| 评测样本 | 19 行 gold standard（16 specific / 3 unclear 豁免）；16 个计入对象 P/R/F1=1.00，见 `06_Benchmark/benchmark_report.md` |
+| 评测样本 | 已有 19 行 gold standard（13 通过 / 6 存疑）；见 `06_Benchmark/benchmark_report.md` |
 
 完整说明见 `01_Methodology/多引擎解析规范.md` 与 `质量评价规范.md`。
 
@@ -174,9 +157,9 @@ PDF_Parsing_Framework/
 ## 七、许可与数据边界
 
 - 许可：MIT（见 `LICENSE`）。框架代码可自由复用/修改/再分发，保留版权声明即可。
-- **代码与数据许可分离**：框架代码是 MIT，但 `08_Cases/raw_pdfs/` 中的 10 篇 PDF **各有原始版权，不因收录而变为 MIT**。仅供复现本框架的解析行为，再分发前请自行确认授权（详见该目录 `README.md`）。
-- 本框架只读 PDF，不修改原始文献；`08_Cases/raw_pdfs/` 是供复现的案例副本。
-- 输出仅用于研究；引用数字时必须带 `run_id` 与样本边界（见 `08_Cases/case_06_gold_standard.md`）。
+- 本框架只读 `Original-literature/` 下的 PDF；不复制、不修改原始文献。
+- **语料不随框架发布**：`Original-literature/` 中的 PDF 有各自版权，需使用者自行准备并遵守其授权。
+- 输出仅用于研究；引用数字时必须带 `run_id`。
 - 历史解析目录（`文献文本提取/`、`文献图片/`、`文献表格/`、`文献公式/`）**只作对照，不被读写**；其中的 OCR 缓存是外部依赖，新环境无需具备也能跑文字层 PDF。
 
 ---

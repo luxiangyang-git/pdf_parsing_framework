@@ -123,8 +123,11 @@ def element_id(document_id: str, page: int, kind: str, seq: int) -> str:
     kinds = {"text": "TX", "table": "TB", "figure": "FG", "formula": "EQ"}
     if kind not in kinds:
         raise ValueError(f"bad kind: {kind}")
-    if not 1 <= int(seq) <= 99:
-        raise ValueError("seq must be 1..99")
+    # 上限从 99 放宽到 999：整页密排文本（如 test-2/07.pdf）单页块数会超过 99，
+    # 旧限制会抛 ValueError 让**整篇**被丢掉（只留 doc_profile.json）。
+    # 1-99 仍按两位输出，保持与历史 IR/GT 的 ID 一致；100+ 自然变成三位。
+    if not 1 <= int(seq) <= 999:
+        raise ValueError("seq must be 1..999")
     return f"{page_id(document_id, page)}-{kinds[kind]}{int(seq):02d}"
 
 
@@ -354,3 +357,71 @@ def ensure_dir(p: str | Path) -> Path:
     q = Path(p)
     q.mkdir(parents=True, exist_ok=True)
     return q
+
+
+# ---------------- 输出根注册表：让下游工具按 run_id 自己找过去 ----------------
+# 背景：--outputs-root 可以把产物写到任意目录，但历史工具默认只看
+# 配置里的 07_Outputs，于是"换过输出位置就找不到 IR"。这里记一份注册表，
+# 每次 create_run 追加一条，下游按 run_id 反查，跨盘/跨目录都能定位。
+
+REGISTRY_FILE = FRAMEWORK_ROOT / "outputs_registry.json"
+
+
+def registry_load() -> list[dict]:
+    p = REGISTRY_FILE
+    if not p.is_file():
+        return []
+    try:
+        data = json.loads(p.read_text(encoding="utf-8"))
+        return data if isinstance(data, list) else []
+    except Exception:
+        return []
+
+
+def register_outputs(run_id: str, root: str | Path, keep: int = 80) -> None:
+    """记录一次运行的输出根；同一 (run_id, root) 去重，只留最近 keep 条。"""
+    entries = [e for e in registry_load()
+               if not (e.get("run_id") == run_id and e.get("outputs_root") == str(root))]
+    entries.append({"run_id": run_id, "outputs_root": str(root),
+                    "at": datetime.now().isoformat(timespec="seconds")})
+    try:
+        REGISTRY_FILE.write_text(json.dumps(entries[-keep:], ensure_ascii=False, indent=1),
+                                 encoding="utf-8")
+    except Exception:
+        pass          # 只读环境/权限不足时不阻断主流程
+
+
+def _has_run(root: Path, run_id: str) -> bool:
+    return (Path(root) / "raw" / run_id / "run.json").is_file()
+
+
+def run_dir(cfg: dict, run_id: str) -> Path | None:
+    """按 run_id 定位 raw 运行目录：先看配置的输出根，再看注册表里的其它根。"""
+    cand = out_root(cfg) / "raw" / run_id
+    if _has_run(out_root(cfg), run_id):
+        return cand
+    for e in reversed(registry_load()):
+        if e.get("run_id") and e["run_id"] != run_id:
+            continue
+        root = Path(e.get("outputs_root") or "")
+        if root.is_dir() and _has_run(root, run_id):
+            return root / "raw" / run_id
+    return None
+
+
+def outputs_root_of_run(cfg: dict, run_id: str) -> Path | None:
+    rd = run_dir(cfg, run_id)
+    return rd.parent.parent if rd else None
+
+
+def latest_run(cfg: dict) -> Path | None:
+    """最新一次成功运行的 raw 目录（跨输出根比较 mtime；只认带 run.json 的）。"""
+    roots = {out_root(cfg)}
+    roots |= {Path(e["outputs_root"]) for e in registry_load() if e.get("outputs_root")}
+    cands = []
+    for root in roots:
+        raw = Path(root) / "raw"
+        if not raw.is_dir():
+            continue
+        cands += [d for d in raw.iterdir() if d.is_dir() and (d / "run.json").is_file()]
+    return max(cands, key=lambda d: d.stat().st_mtime) if cands else None

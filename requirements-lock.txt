@@ -1,0 +1,26 @@
+# 精确复现当前环境（pip freeze 快照，2026-12-10，框架 0.7.1）
+# 来源：D:\CSU\硅钢\DEEPSEEK\_tools\env_pdf_r1a （Python 3.13.14）
+#
+# 注意：其中 pandas / numpy / onnxruntime / pymupdf_layout / pymupdf4llm /
+#      networkx / flatbuffers / protobuf / tabulate / psutil / et_xmlfile / tzdata
+#      在框架代码里零引用（见 DEPENDENCIES.md §五），装它们只为"与现有环境逐包一致"。
+# 只要最小可跑环境请用 requirements.txt。
+
+et_xmlfile==2.0.0
+flatbuffers==25.12.19
+networkx==3.7
+numpy==2.5.5
+onnxruntime==1.32.0
+openpyxl==3.1.5
+packaging==26.4
+pandas==3.1.2
+pillow==13.0.0
+protobuf==7.36.2
+psutil==7.2.2
+pymupdf==2.1
+pymupdf4llm==2.1
+pymupdf_layout==2.1
+python-dateutil==4.0.0
+PyYAML==6.0.4
+tabulate==0.10.0
+tzdata==2026.6

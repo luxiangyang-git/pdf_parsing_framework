@@ -204,10 +204,25 @@ def match(preds: list[dict], gts: list[dict], iou_th: float = 0.5):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--gt", required=True)
-    ap.add_argument("--pred", required=True)
+    ap.add_argument("--pred", required=True,
+                    help="processed 目录 / 单个 ir.jsonl，或 run_id（按输出根注册表自动定位）")
+    ap.add_argument("--outputs-root", default="", help="自选输出根（--pred 给目录时可用绝对路径，也可用这个）")
     ap.add_argument("--out", default="06_Benchmark/benchmark_result.json")
     ap.add_argument("--iou", type=float, default=0.5)
     a = ap.parse_args()
+
+    pred_path = Path(a.pred)
+    if not pred_path.exists():
+        # 不是路径 → 当 run_id 处理，跨输出根定位到它的 processed
+        cfg = core.load_config()
+        if a.outputs_root:
+            cfg.setdefault("paths", {})["outputs_root"] = str(Path(a.outputs_root).resolve())
+        root = core.outputs_root_of_run(cfg, a.pred)
+        if not root:
+            raise SystemExit(f"找不到 --pred：既不是现存路径，也定位不到 run {a.pred}"
+                             f"\n  若产物在自选目录，用绝对路径或加 --outputs-root")
+        pred_path = Path(root) / "processed"
+        print(f"[info] --pred 按 run 解析为：{pred_path}")
     gt = load_gt(Path(a.gt))
     status_cnt = defaultdict(int)
     for g in gt:
@@ -226,7 +241,7 @@ def main():
         result = {"status": "no_ground_truth", "note": "见 ground_truth/README.md"}
         Path(a.out).write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
         return
-    preds = load_pred(Path(a.pred))
+    preds = load_pred(pred_path)
     by_type = defaultdict(lambda: ([], []))
     for g in gt:
         by_type[g["element_type"]][0].append(g)

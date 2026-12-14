@@ -5,54 +5,54 @@
       "precision": 1.0,
       "recall": 1.0,
       "f1": 1.0,
-      "tp": 6,
+      "tp": 4,
       "fp": 0,
       "fn": 0,
       "gt_scope_preds": 9,
-      "preds_out_of_scope": 33,
-      "scored_rows": 6,
-      "excluded_rows": 3,
-      "waived_preds": 3,
+      "preds_out_of_scope": 36,
+      "scored_rows": 4,
+      "excluded_rows": 5,
+      "waived_preds": 5,
       "cell_accuracy": 1.0,
-      "cells_compared": 152,
+      "cells_compared": 92,
       "table_shape_match": 1.0,
-      "tables_compared": 6
+      "tables_compared": 4
     },
     "figure": {
       "precision": 1.0,
       "recall": 1.0,
       "f1": 1.0,
-      "tp": 10,
+      "tp": 9,
       "fp": 0,
       "fn": 0,
       "gt_scope_preds": 10,
-      "preds_out_of_scope": 53,
-      "scored_rows": 10,
-      "excluded_rows": 0,
-      "waived_preds": 0
+      "preds_out_of_scope": 61,
+      "scored_rows": 9,
+      "excluded_rows": 1,
+      "waived_preds": 1
     }
   },
   "overall": {
     "precision": 1.0,
     "recall": 1.0,
     "f1": 1.0,
-    "tp": 16,
+    "tp": 13,
     "fp": 0,
     "fn": 0
   },
   "gt_quality": {
     "rows": 19,
     "by_status": {
-      "specific": 16,
-      "unclear": 3
+      "unclear": 6,
+      "specific": 13
     },
     "draft_rows": 0,
-    "excluded_rows": 3,
+    "excluded_rows": 6,
     "note": "draft_rows>0 时指标等于框架自评，不可对外；unclear/ood 行不计入 P/R/F1，其对应预测记入 waived_preds"
   },
   "gt_coverage": {
     "annotated_pages": 13,
-    "pages_with_preds": 152,
+    "pages_with_preds": 161,
     "note": "FP 只在标注页内统计；未标注页的预测不计入 P/R，避免抽样 GT 把 Precision 稀释"
   }
 }

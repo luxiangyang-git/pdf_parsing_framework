@@ -145,8 +145,10 @@ def render_overlay(pdf_path: Path, page_no: int, kept: list[dict], dropped: list
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--docs", nargs="+", required=True, help="如 DOC-010 DOC-002 DOC-005")
-    ap.add_argument("--processed", default="07_Outputs/processed")
-    ap.add_argument("--raw", default="", help="raw 运行目录；空=取 07_Outputs/raw 下最新")
+    ap.add_argument("--run", default="", help="run_id；给了就自动定位它的 raw 与同根 processed（可跨输出根）")
+    ap.add_argument("--outputs-root", default="", help="该 run 的输出根（产物在自选目录时用）")
+    ap.add_argument("--processed", default="", help="processed 目录；留空=按 run 所属输出根推断")
+    ap.add_argument("--raw", default="", help="raw 运行目录；空=取最新一次成功运行")
     ap.add_argument("--pdf-dir", default="", help="原始 PDF 目录；空=按配置 original_pdf_dir")
     ap.add_argument("--out-csv", default="06_Benchmark/ground_truth/annotations_draft.csv")
     ap.add_argument("--out-dir", default="06_Benchmark/ground_truth/review")
@@ -157,8 +159,16 @@ def main():
     a = ap.parse_args()
 
     cfg = core.load_config(Path(a.config)) if a.config else core.load_config()
-    proc = Path(a.processed)
-    raw = Path(a.raw) if a.raw else latest_run(core.out_root(cfg) / "raw")
+    if a.outputs_root:
+        cfg.setdefault("paths", {})["outputs_root"] = str(Path(a.outputs_root).resolve())
+    if a.run:
+        raw = core.run_dir(cfg, a.run)
+        if not raw:
+            raise SystemExit(f"找不到 run：{a.run}（若在自选目录，加 --outputs-root）")
+    else:
+        raw = Path(a.raw) if a.raw else core.latest_run(cfg)
+    root = (core.outputs_root_of_run(cfg, Path(raw).name) if raw else None) or core.out_root(cfg)
+    proc = Path(a.processed) if a.processed else Path(root) / "processed"
     pdf_dir = Path(a.pdf_dir) if a.pdf_dir else core.resolve(cfg, "original_pdf_dir")
     if not proc.is_dir():
         raise SystemExit(f"processed 目录不存在：{proc}")

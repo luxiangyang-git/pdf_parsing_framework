@@ -1,0 +1,7 @@
+# 标注工具依赖（06_Benchmark 专用，主流程不需要）
+#
+# 只有生成人工审核单时才需要：make_review_sheet.py → review_sheet.xlsx
+# 缺它的后果：审核单导出失败，只能退回 CSV 手工填（P/R/F1 评测本身不受影响）
+# 安装：pip install -r requirements-tools.txt
+
+openpyxl>=3.0             # review_sheet.xlsx：下拉、勾选配色、冻结首行、筛选

@@ -3,7 +3,7 @@
 > 这份手册写给**第一次用的人**：照做即可跑通，不需要先读 `01_Methodology/`。
 > 想理解"为什么这么设计"，再去读方法学。
 
-- 适用版本：`0.6.6`
+- 适用版本：`0.7.0`
 - 平台：Windows（PowerShell）；Linux/macOS 除 bootstrap 外命令通用
 - 全流程只读原始 PDF，不修改、不复制
 
@@ -27,7 +27,10 @@ cd <框架目录>            # 含 04_Pipeline 的那一层
 powershell -ExecutionPolicy Bypass -File .\bootstrap.ps1
 ```
 
-它会：找 Python（3.10+）→ 建独立 venv（`<框架上级>/_envs/pdf_r1a`）→ 装 `requirements.txt`（pymupdf / PyYAML / Pillow）→ 探测 MinerU 是否可用。
+它会：找 Python（3.10+）→ 建独立 venv（优先复用 `<项目根上级>/_tools/env_pdf_r1a`，否则建在框架上级 `_envs/pdf_r1a`）→ 装 `requirements.txt`（pymupdf / PyYAML / Pillow）→ 探测 MinerU 是否可用。
+
+**依赖全景（含实测版本、体积、缺失后果）见 `DEPENDENCIES.md`**：主流程只需 3 个包；
+要出人工审核单再加 `requirements-tools.txt`（openpyxl）；MinerU / PaddleOCR 走独立环境，不进主 venv。
 
 想放在别处或指定解释器：
 
@@ -104,11 +107,14 @@ DOC-105,../../References/05.pdf
 
 | 参数 | 用途 |
 |---|---|
+| `--ocr` | 对**没有文字层**的页面调用外部 PaddleOCR（`environments.ocr` 已指向 `_tools\paddleocr`，模型在 `D:\CSU\paddle_models`） |
 | `--corrections` | 额外产出表格校对表 `processed/<DOC>/corrections.csv`（表头重复/数字错序/空单元格/OCR 拼写候选） |
 | `--outputs-root <dir>` | 产物写到别处（做验证工作区、避免污染主输出时用） |
 | `--run-id <名字>` | 指定运行名，便于对照 |
 | `--engines layout,text,table,figure,formula` | 覆盖路由，只跑其中几个引擎 |
 | `--no-fuse` / `--no-report` | 只解析不融合 / 不生成报告（调试用） |
+| `--export` | 额外产出交付视图 `08_Deliverables/<RUN>/`（正文 txt / 表 csv / 图·公式截图 / 逐页可视化） |
+| `--export-dir <dir>` | 交付视图写到别处（绝对路径，或相对框架目录） |
 
 只做画像（不解析，10 秒看一篇文档"是什么类型"）：
 
@@ -137,7 +143,81 @@ DOC-105,../../References/05.pdf
 └── reports/<RUN-ID>/quality.md   ★ 先看这个
 ```
 
+## 4.5 交付视图（给人看的那一层）
+
+`07_Outputs/` 是证据库（raw / processed / reports / cache），排查用；**要读、要给同事看**，用这一层：
+
+```powershell
+& $PY 04_Pipeline\export_view.py --run <RUN-ID>            # --run 留空 = 最新一次成功运行
+& $PY 04_Pipeline\parsing_orchestrator.py --docs 024 --export   # 解析完顺带导出
+```
+
+```
+08_Deliverables/<RUN>/<DOC-xxx>/
+├── 00_文档信息.md      来源、页数、元素计数、图表质量分布
+├── 01_正文.txt         按页分段；每页末尾列该页的表/图/公式及对应文件名
+├── 02_表格/<ID>.csv    每表一个 CSV；_清单.csv 是索引
+├── 03_图片/<ID>.png    300dpi 裁切；_清单.csv 带图号与题注
+├── 04_公式/<ID>.png    公式截图；_清单.csv
+└── 05_页面/p001.png    整页叠加图（蓝=表 绿=图 橙=公式），核对"框得准不准"就看这个
+```
+
+位置由 `paths.deliverable_dir` 决定（默认 `08_Deliverables`，相对框架目录）。
+整层可删可重建；坐标、文件哈希、run_id 仍在 IR 里，**不要把它当数据源**，
+引用数字请回到 `processed/ir.jsonl`。
+
 **先看 `reports/<RUN>/quality.md`**：一张总表 + 问题清单，30 秒判断这批能不能用。
+
+## 4.54 怎么读质量报告（quality.md）
+
+每篇一节，先看"综合"和"结论"，再看"维度表"里**哪一维拉低了等级**，最后按"待处理"表的
+`建议动作` + `对应文件` 逐条核对。三个要点：
+
+1. **综合 = 各维度最差的一档**，所以"表结构 A + 内容 C"综合就是 C，不会因为结构对而报 A；
+2. **B 不是错误**：B 表示"能用，但某项没达到 A 的门槛"，报告会把差多少写出来（info 行），不必处理；
+3. 报告只判"提取结果自洽"；**图框是否框住正文、公式是否截多行**要看 `06_Benchmark/audit_crops.py` 的输出，
+   两者互补。
+
+评级口径（与代码一致）：
+
+| 维度 | A | B | C | D |
+|---|---|---|---|---|
+| 完整性 | 覆盖率≥95% 且无 warn | 有 warn（题注多于提取） | 有 error（全篇无文本） | — |
+| 表格·结构 | 无异常 + 填充≥80% + 数字比≥20% | 轻微异常或未达 A 的门槛 | 行宽不一致或填充<50% | 表文件缺失 |
+| 表格·内容 | 填充≥90% + 表头不重复 + 均长≤18 + 数字比≥20% | 填充≥70% 且均长≤24 | 填充≥50% | 填充<50% |
+| 图 | 无异常 | — | 1 项异常 | ≥2 项异常 |
+
+## 4.55 交付前自检（每次改完裁切逻辑必跑）
+
+```
+env_pdf_r1a\Scripts\python.exe 06_Benchmark\audit_crops.py --run <RUN-ID>
+# 或在入口脚本上加 -Audit，解析完自动跑
+```
+判据：图框过小(<40pt)、图框与单栏正文重叠>15%、公式多行带、公式过窄、表填充率<50%。
+有 error 时退出码 1。**已知历史案例**（改裁切前后各跑一次对比）：
+
+| 案例 | 症状 | 现状 |
+|---|---|---|
+| DOC-008 p1 | 拼接图顶部 180 刻度被切 / 遮罩把图涂白 | 已修（D58/D61），776×586 |
+| DOC-002 p3 | 右栏参考文献整列被框进图 | 已修（D59/D60），1097×1970 |
+| DOC-007 p10 (14) | 分式只截中间一行 | 已知限制，候选被输出级校验拒绝 |
+| DOC-007 p3 (1) | 曾截成 (2) | 已修（按预期行重叠选带） |
+
+## 4.6 产物不在默认目录时，下游怎么找（注册表）
+
+`--outputs-root` 会把 raw/processed/reports 写到任意目录。为了让下游不必手工改路径，
+每次运行都在**框架目录**下记一条 `outputs_registry.json`（run_id → 输出根）。于是：
+
+```powershell
+# 全部按 run_id 自动定位，不需要知道产物在哪
+& $PY 04_Pipeline\export_view.py       --run <RUN-ID>
+& $PY 04_Pipeline\result_fusion.py     --run <RUN-ID>
+& $PY 06_Benchmark\make_draft_gt.py    --run <RUN-ID> --docs DOC-010
+& $PY 06_Benchmark\evaluation_metrics.py --gt 06_Benchmark\ground_truth\annotations.csv --pred <RUN-ID>
+```
+
+`--run` / `--pred` 留空或给目录时行为不变；给了**不是现存路径的字符串**就当作 run_id，
+先查配置的输出根，再查注册表。注册表条目会校验目录存在性，删掉目录后自动失效，不会指错。
 
 `ir.jsonl` 每条记录的公共字段：
 
@@ -181,7 +261,7 @@ DOC-105,../../References/05.pdf
 
 1. 独立环境装 MinerU 2.7.6（不装进本框架的 venv）；
 2. 写一个启动器 `run_mineru.bat`，接受 `-Path <pdf> -Out <dir> -Method <ocr|auto> -Lang <ch|en>`；
-3. 放到约定位置（`项目根/文献公式/_env/run_mineru.bat`）或填写配置：
+3. 放到约定位置（`<项目根上级>/_tools/mineru/run_mineru.bat`，本机已就位）或填写配置：
 
 ```yaml
 engines:
@@ -206,7 +286,9 @@ engines:
 | 图区把页眉/正文框进来 | 图注判定过宽 | 看 `doc_profile.json` 的双栏判定；调 `figure.padding_pt` |
 | 图全是"近空白" | 该页是纯矢量化线稿或裁错 | 看 PNG 实际内容；`image_validation` 用墨迹比而非白像素比 |
 | 扫描件文本为空 | 无文字层 | 加 `--mineru`，或配 `engines.ocr` 走外部 OCR |
-| `PermissionError` 建目录失败 | 沙箱/杀软拦截 | 设 `CODEBUDDY_SAFE_DELETE_ENABLED=0`，或换输出目录 |
+| `PermissionError [WinError 5]` 建目录失败 | 输出目录在**桌面/文档/用户目录/系统盘根**，本机策略拒绝该解释器写入（实测：venv python 只能写工作区内目录，连 `D:\` 根都失败） | 换到工作区内目录（如 `<项目根>\输出`）；`run_pdf.ps1` 已用解析器自身解释器做写入预检，会提示并回退 |
+| 报告里"文档数 0 / 问题清单 无" | 所有文档都解析失败（最常见是输出目录不可写） | 看每篇的 `error`；0.7.6 起这种情况不再生成报告 |
+| `FileNotFoundError [WinError 3]` 建目录失败 | 同上，父级不可写导致的连锁报错（真正原因是 WinError 5） | 同上 |
 | 中文变乱码 | 配置/CSV 不是 UTF-8 | 全部文件用 UTF-8（CSV 用 `utf-8-sig`） |
 
 **调试顺序**：`doc_profile.json`（是什么文档）→ `raw/tables.jsonl`（候选有哪些、分数多少）→ `quality.md`（哪项拉低）→ CSV/PNG 目视核对。

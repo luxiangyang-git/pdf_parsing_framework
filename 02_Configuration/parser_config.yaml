@@ -4,7 +4,7 @@
 
 framework:
   name: PDF Parsing Framework
-  version: 0.6.6
+  version: 0.7.13
   spec_version: pdf-r1a-1.0.0
   description: 面向科技文献的多模态 PDF 解析与结构化数据提取框架
 
@@ -13,6 +13,9 @@ paths:
   project_root: ..
   original_pdf_dir: Original-literature
   outputs_root: 07_Outputs
+  # 交付视图（给人看的那一层）：每篇一个文件夹，正文 txt / 表 csv / 图·公式截图 / 逐页可视化
+  # 相对本框架目录；改这里即可换位置（也可用 --export-dir / --out 临时覆盖）
+  deliverable_dir: 08_Deliverables
   ocr_cache_dir: 文献文本提取/_ocr_cache
   benchmark_dir: 06_Benchmark
 
@@ -21,13 +24,14 @@ paths:
 #           只有"必须用另一个解释器跑主流程"时才填绝对路径。
 environments:
   baseline: auto
-  ocr: null
+  ocr: D:/CSU/硅钢/DEEPSEEK/_tools/paddleocr/venv/Scripts/python.exe   # 外部 OCR 环境（缺省不启用，见 allow_external）
   mineru: null
 
 engines:
   text:
     join_hyphen: true          # 行末连字符 "-\\n" → "-"
     join_cjk_lines: true       # 中文行间换行合并
+    drop_above_title_on_first_page: false  # 首页标题以上判为上一篇残留并剔除；实测会误伤单篇（DOC-001 误删 12 块），默认关
   table:
     enable_cell_grid: true     # 单元格矩形网格
     enable_text_cluster: true  # 无框线表兜底（词行聚类）
@@ -38,9 +42,12 @@ engines:
     dpi: 300
     padding_pt: 2.0
     max_per_page: 8
+    trim: true                  # 裁后处理：遮掉图区内的段落文字 + 按墨迹收白边
+    trim_margin_pt: 2.0         # 收边后保留的墨迹外余量（磅）
+    gutter_cut: false           # 双栏扫描页按空白切掉右侧正文/参考文献列（会连子图标签一起切，默认关）
   mineru:
     enabled: false               # 扫描件表格内容增强；开启需要 MinerU 2.7.6 环境（可选）
-    launcher: auto               # auto=按约定位置探测（见 RUNBOOK §6）；也可填 .bat/.sh 路径
+    launcher: D:/CSU/硅钢/DEEPSEEK/_tools/mineru/run_mineru.bat   # 绝对路径：环境已集中到 _tools，auto 只探测旧的 文献公式/_env 位置
     method: ocr                  # auto|txt|ocr；扫描件用 ocr
     lang: auto                   # auto=按文字层中文字符占比判定（中文扫描件必须 ch，否则表格被切碎）
     lang_fallback: ch            # 纯扫描件无文字层、无法判定时使用
@@ -51,6 +58,8 @@ engines:
     dpi: 300
     pad_pt: 4
     only_numbered: true        # 只收行尾带 (n) 的公式
+    trim: true                 # 裁后按"与预期行重叠最多的墨迹带"收边
+    stacked_region: true       # 分式/矩阵按分数线补框；输出级校验不过则保留单行版（保证不劣于现状）
     mineru:
       enabled: false           # 默认关闭；开启前须在独立环境装 mineru 2.7.6
       python: null
@@ -59,7 +68,7 @@ engines:
   ocr:
     cache_version: "3.7.0"     # 历史缓存由 PaddleOCR 3.7.0 产生
     allow_external: false      # 无缓存时是否调用独立 OCR 环境
-    cache_home: null           # 建议指向项目内目录，避免 ~/.paddlex 权限问题
+    cache_home: D:/CSU/paddle_models   # 必须是**纯 ASCII 路径**：paddle 的 C++ 层打不开含中文的模型文件（0xd0 解码失败 / NotFound）
     low_conf: 0.6
 
 routing:

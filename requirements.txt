@@ -1,8 +1,10 @@
 # PDF Parsing Framework —— 必需依赖（Python 3.10+，实测 3.13.14）
 # 安装：bootstrap.ps1 会自动建 venv 并装本文件；手工安装见 RUNBOOK.md §1
+# 完整清单（含外部工具链与实测版本）：DEPENDENCIES.md
 #
-# 只列"框架自身"的依赖；OCR / MinerU 是可选外部工具，见 requirements-optional.txt
+# 只列"框架自身"的依赖；标注工具见 requirements-tools.txt，
+# OCR / MinerU 是可选外部工具，见 requirements-optional.txt
 
-pymupdf>=1.24,<3          # PDF 读写/文本层/词框/表格线检测（2.x 实测）
+pymupdf>=1.24,<3          # PDF 读写/文本层/词框/表格线检测（2.1 实测）
 PyYAML>=6.0               # 配置与路由规则
-Pillow>=10.0              # 图区渲染、跨页图拼接
+Pillow>=10.0              # 图区渲染、跨页图拼接、逐页叠加图

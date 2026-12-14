@@ -212,10 +212,21 @@ def fuse_run(run_dir: str | Path, out_dir: str | Path | None = None) -> dict:
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--run", required=True, help="raw 运行目录（含 run.json 与 DOC-xxx/）")
-    ap.add_argument("--out", default="")
+    ap.add_argument("--run", required=True, help="raw 运行目录，或 run_id（可跨输出根定位）")
+    ap.add_argument("--out", default="", help="processed 输出目录；留空=该 run 所属输出根下的 processed")
+    ap.add_argument("--outputs-root", default="", help="该 run 的输出根（自选目录时用）")
+    ap.add_argument("--config", default="")
     a = ap.parse_args()
-    rep = fuse_run(a.run, a.out or None)
+
+    cfg = core.load_config(a.config or None)
+    if a.outputs_root:
+        cfg.setdefault("paths", {})["outputs_root"] = str(Path(a.outputs_root).resolve())
+    p = Path(a.run)
+    run = p if p.is_dir() else core.run_dir(cfg, a.run)
+    if not run:
+        raise SystemExit(f"找不到运行目录：{a.run}（若在自选目录，加 --outputs-root）")
+    out = Path(a.out) if a.out else (core.outputs_root_of_run(cfg, Path(run).name) or core.out_root(cfg)) / "processed"
+    rep = fuse_run(run, out)
     print(json.dumps(rep, ensure_ascii=False, indent=2)[:2000])
 
 

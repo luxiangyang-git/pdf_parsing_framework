@@ -1,8 +1,7 @@
-# Ground Truth 标注说明（19 行已审：16 specific / 3 unclear）
+# Ground Truth 标注说明（尚未开始标注）
 
-> 本目录的 19 行草稿已由人工逐条审核：`annotations.csv` 中 16 行 `specific`、3 行 `unclear`。
-> v0.6.6 修复的 3 条已按实跑 IR 回填并改回 `specific`（2026-12-10，见 `benchmark_report.md`）。
-> 双人一致性 κ 尚未测；对外发表仍需双人独立标注。
+> 本目录当前**没有人工标注**。在标注完成前，任何 Precision/Recall/F1 都不可计算。
+> 这是 R1A 明确的结论：`quality_score`、`missing_tokens` 属"自证"，不能替代 GT。
 
 ## 一、标注范围（与 test_documents/manifest.csv 对齐）
 
@@ -133,11 +132,10 @@
 
 | 项 | 状态 |
 |---|---|
-| 标注样本 | **19 行已审**：`annotations.csv` 16 `specific` / 3 `unclear`（草稿在 `annotations_draft.csv`） |
+| 标注样本 | **19 行草稿已生成**（`annotations_draft.csv`），待人工审核 |
 | 核对图 | 13 张（`review/*.png`） |
-| 双人一致性 | 未测（对外发表需补） |
-| 可用指标 | **已有**：16 个计入对象 P/R/F1=1.00，`table_shape_match`/`cell_accuracy` 均 1.00；见 `../benchmark_result.json` |
-| 自动复核 | GitHub Actions 在 push/PR 时跑冒烟测试（12 项） |
+| 双人一致性 | 未测 |
+| 可用指标 | **暂无**（需把 `status` 由 `draft` 改为 `specific` 后才可计算） |
 
 标注完成后，把 `annotations.csv` 放在本目录，运行：
 

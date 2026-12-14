@@ -24,10 +24,11 @@ $Parent = Split-Path -Parent $Root
 $GrandParent = Split-Path -Parent $Parent
 
 if (-not $EnvDir) {
-    # 默认位置：优先复用"框架上级 / 上两级"下已存在的 venv，否则建在框架上级
+    # 默认位置：优先复用已存在的 venv（_tools 为集中目录），否则建在框架上级
     $cands = @(
         (Join-Path $Parent "_envs\pdf_r1a"),
-        (Join-Path $GrandParent "_envs\pdf_r1a")
+        (Join-Path $GrandParent "_envs\pdf_r1a"),
+        (Join-Path $GrandParent "_tools\env_pdf_r1a")
     )
     $EnvDir = $cands[0]
     foreach ($c in $cands) {

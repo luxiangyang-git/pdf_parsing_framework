@@ -1,0 +1,22 @@
+# 运行产物（不入库；目录由程序运行时创建）
+07_Outputs/*
+!07_Outputs/.gitkeep
+!07_Outputs/validated/
+!07_Outputs/validated/.gitkeep
+08_Deliverables/
+
+# 案例原始 PDF：体积大且涉版权，只保留案例说明
+08_Cases/raw_pdfs/
+
+# Python
+__pycache__/
+*.pyc
+
+# 本机环境 / 缓存
+_tools/
+**/_env/
+**/venv/
+**/.venv/
+_ocr_cache/
+*.log
+tmp*/

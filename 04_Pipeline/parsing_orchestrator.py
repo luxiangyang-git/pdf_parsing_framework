@@ -25,6 +25,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "03_Engines"))
 sys.path.insert(0, str(ROOT / "05_Quality_Control"))
+sys.path.insert(0, str(ROOT / "04_Pipeline"))
 
 import pymupdf  # noqa: E402
 import framework_core as core  # noqa: E402
@@ -49,6 +50,7 @@ import quality_report  # noqa: E402
 import crosspage_merge  # noqa: E402
 import make_corrections  # noqa: E402
 import result_fusion  # noqa: E402
+import export_view  # noqa: E402
 
 
 def _dump_csv_table(rec: dict, path: Path):
@@ -152,6 +154,9 @@ def _trim_figure_top_text(doc, figures: list[dict], run_min: float = 30.0,
     for r in figures:
         if r.get("bbox_source") != "mineru":
             continue
+        if r.get("column_cut"):
+            # 已按"邻栏正文列"切过右界，外扩会把它又撑回去（DOC-002 p3 实测 307→352）
+            continue
         bb = list(r.get("bounding_box") or [])
         if len(bb) != 4:
             continue
@@ -217,6 +222,126 @@ def _trim_figure_top_text(doc, figures: list[dict], run_min: float = 30.0,
     return trimmed
 
 
+def _render_figure_png(pg, r: dict, cfg: dict) -> None:
+    """按 r["bounding_box"] 重渲染图并（默认）做裁后处理，回写 bbox/image_size。
+
+    4.6（MinerU 收紧）与 4.65（扫描件外扩）都以"重新渲染"收尾，两处必须走同一套流程：
+    否则要么丢掉裁后处理（正文被带进来），要么丢掉 MinerU 的收紧效果。
+    """
+    from PIL import Image
+    from layout_parser.figures import _refine_crop
+    fcfg = cfg.get("engines", {}).get("figure", {})
+    dpi = int(fcfg.get("dpi", 300))
+    box = list(r["bounding_box"])
+    pix = pg.get_pixmap(dpi=dpi, clip=pymupdf.Rect(*box))
+    img_p = core.out_root(cfg) / r["image_path"]
+    if fcfg.get("trim", True):
+        im = Image.frombytes("RGB", (pix.width, pix.height), pix.samples)
+        blocks = [b for b in (pg.get_text("blocks") or [])]
+        im2, bbox2, masked = _refine_crop(im, pg, box, blocks, float(fcfg.get("trim_margin_pt", 2.0)),
+                                         gutter_cut=bool(fcfg.get("gutter_cut", False)))
+        im2.save(str(img_p))
+        if bbox2 != box:
+            r["bbox_before_trim"] = [round(v, 2) for v in box]
+            r["bounding_box"] = bbox2
+        r["trim_masked_blocks"] = masked
+        r["image_size"] = list(im2.size)
+    else:
+        _save_png(pix, img_p)
+        r["image_size"] = [pix.width, pix.height]
+
+def _drop_above_title(pdf, texts: list[dict], cfg: dict, notes: list[str]) -> list[dict]:
+    """首页"上一篇残留"剔除：合排期刊页里，本文标题上方常排着上一篇的图与参考文献。
+
+    只在**首页**、且找到"大字号 + 居中 + 位于页面下半"的标题时才动手：
+      · 字号 ≥ 正文中位字号的 1.35 倍
+      · 标题块横向居中（中心偏离页心 < 18% 页宽）且宽度 ≥ 40% 页宽
+      · 标题上边缘在页面下半（> 0.45 页高）——单篇论文首页标题在顶部，不会命中
+    命中后，标题以上的文本块不计入 IR，并在 notes 与质量报告里报数，便于复核。
+    """
+    if not texts or not bool((cfg.get("engines", {}).get("text", {}) or {}).get(
+            "drop_above_title_on_first_page", False)):
+        return texts
+    try:
+        doc = pymupdf.open(str(pdf))
+    except Exception:
+        return texts
+    try:
+        page = doc[0]
+        H, W = page.rect.height, page.rect.width
+        sizes = []
+        blocks = [b for b in page.get_text("dict").get("blocks", []) if b.get("type") == 0]
+        for b in blocks:
+            for ln in b.get("lines", []):
+                for sp in ln.get("spans", []):
+                    if (sp.get("text") or "").strip():
+                        sizes.append(round(float(sp["size"]), 1))
+        if not sizes:
+            return texts
+        sizes.sort()
+        med = sizes[len(sizes) // 2]
+        tops = []
+        for b in blocks:
+            txt = " ".join("".join(sp["text"] for sp in ln.get("spans", []))
+                           for ln in b.get("lines", [])).strip()
+            if not txt or len(txt) > 200:
+                continue
+            mx = max((float(sp["size"]) for ln in b.get("lines", []) for sp in ln.get("spans", [])),
+                     default=0)
+            r = b["bbox"]
+            w = r[2] - r[0]
+            cx = (r[0] + r[2]) / 2
+            if mx >= 1.35 * med and w >= 0.4 * W and abs(cx - W / 2) < 0.18 * W and r[1] > 0.45 * H:
+                tops.append(r[1])
+        if not tops:
+            return texts
+        cut = min(tops) - 2
+        keep, dropped = [], 0
+        for r in texts:
+            b = r.get("bounding_box") or [0, 0, 0, 0]
+            if r.get("page_number") == 1 and b[3] <= cut:
+                dropped += 1
+                continue
+            keep.append(r)
+        if dropped:
+            notes.append(f"首页标题以上剔除 {dropped} 块（判定为上一篇残留，标题 y≈{cut:.0f}pt）")
+        return keep
+    finally:
+        doc.close()
+
+
+def _save_png(pix, path) -> None:
+    """写 PNG 不用 `pix.save()`：MuPDF 会先删同名旧文件，而本机策略拒绝删除
+    （`FzErrorSystem code=2: cannot remove file … Permission denied`），于是图区增强整步失败。
+    改为截断写入同一路径，不涉及删除。"""
+    from pathlib import Path as _P
+    p = _P(path)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    with open(p, "wb") as f:
+        f.write(pix.tobytes("png"))
+
+
+def _right_column_x(page, fig_bbox: list[float], min_chars: int = 100) -> float | None:
+    """返回图右侧"正文列"的左缘（若无则 None）。
+
+    外扩是为了补回被切掉的坐标轴标签，但它不认识"栏"，会把右栏整列正文吞进来
+    （DOC-002 p3：切到 307 后又扩回 352）。这里给出硬边界供外扩钳制。
+    """
+    best = None
+    for b in page.get_text("blocks") or []:
+        if len(b) < 5:
+            continue
+        x0, y0, x1, y1, txt = b[0], b[1], b[2], b[3], b[4] or ""
+        if len(txt.strip()) < min_chars:
+            continue
+        if y1 < fig_bbox[1] + 2 or y0 > fig_bbox[3] - 2:
+            continue
+        if x0 < fig_bbox[2] - 2:
+            continue
+        best = x0 if best is None else min(best, x0)
+    return best
+
+
 def _grow_figure_bbox(doc, figures: list[dict], gap_max: float = 4.0,
                       step: float = 1.0, limit_lr: float = 45.0,
                       limit_top: float = 0.0) -> int:
@@ -239,6 +364,9 @@ def _grow_figure_bbox(doc, figures: list[dict], gap_max: float = 4.0,
         try:
             page = doc[r["page_number"] - 1]
         except Exception:
+            continue
+        if r.get("column_cut"):
+            # 已按"邻栏正文列"切过右界，外扩会把它又撑回去（DOC-002 p3 实测 307→352）
             continue
         bb = list(r.get("bounding_box") or [])
         if len(bb) != 4:
@@ -268,6 +396,9 @@ def _grow_figure_bbox(doc, figures: list[dict], gap_max: float = 4.0,
                 else:
                     blank += step
                 cur = nxt
+        col_x = _right_column_x(page, before)
+        if col_x is not None and bb[2] > col_x - 2:
+            bb[2] = col_x - 2                      # 不得越过右侧正文列左缘
         if [round(v, 1) for v in bb] != [round(v, 1) for v in before]:
             r["bbox_before_grow"] = [round(v, 2) for v in before]
             r["bounding_box"] = [round(v, 2) for v in bb]
@@ -330,6 +461,9 @@ def parse_one(doc: str, cfg: dict, ctx: core.RunContext, pages: list[int] | None
     profile = profile_document(pdf, cfg, max_pages=(pages[-1] if pages else 0),
                                document_id=document_id)
     engines = engines_override or profile["classification"]["suggested_engines"]
+    if cfg.get("_force_ocr") and "ocr" not in engines:
+        # --ocr：强制把 OCR 通道加进本文档的路由（文字层文档的 R4 路由本来不含 ocr）
+        engines = [*engines, "ocr"]
     out_dir = ctx.out_dir(document_id)
     (out_dir / "doc_profile.json").write_text(json.dumps(profile, ensure_ascii=False, indent=2), encoding="utf-8")
     ctx.add_output(out_dir / "doc_profile.json", "doc_profile", document_id)
@@ -343,6 +477,7 @@ def parse_one(doc: str, cfg: dict, ctx: core.RunContext, pages: list[int] | None
     if "text" in engines:
         r = parse_text(pdf, cfg, ctx, pages=pages, document_id=document_id)
         texts = r["records"]
+        texts = _drop_above_title(pdf, texts, cfg, notes)
         has_text_layer = bool(texts)
         page_texts = r["page_texts"]
         core.write_jsonl(out_dir / "text.jsonl", texts)
@@ -463,7 +598,7 @@ def parse_one(doc: str, cfg: dict, ctx: core.RunContext, pages: list[int] | None
                     eid = core.element_id(document_id, r["page"], "figure", r["seq"])
                     pix = _d[r["page"] - 1].get_pixmap(dpi=dpi, clip=__import__("pymupdf").Rect(*r["bbox"]))
                     img = fig_dir / f"{eid}.png"
-                    pix.save(str(img))
+                    _save_png(pix, img)
                     prov = core.provenance(document_id, r["page"], "mineru_image",
                                            "2.7.6", ctx.run_id, r["source_file_hash"], bbox=r["bbox"])
                     has_cap = bool(r.get("number"))
@@ -505,10 +640,7 @@ def parse_one(doc: str, cfg: dict, ctx: core.RunContext, pages: list[int] | None
                     for r in figures:
                         if r.get("bbox_source") != "mineru":
                             continue
-                        pg = d2[r["page_number"] - 1]
-                        pix = pg.get_pixmap(dpi=dpi, clip=_mu.Rect(*r["bounding_box"]))
-                        pix.save(str(core.out_root(cfg) / r["image_path"]))
-                        r["image_size"] = [pix.width, pix.height]
+                        _render_figure_png(d2[r["page_number"] - 1], r, cfg)
                     d2.close()
                 core.write_jsonl(out_dir / "figures.jsonl", figures)
                 notes.append(f"MinerU 图区收紧：{fstat}")
@@ -524,14 +656,12 @@ def parse_one(doc: str, cfg: dict, ctx: core.RunContext, pages: list[int] | None
             d3 = pymupdf.open(str(pdf))
             n_grow = _grow_figure_bbox(d3, figures)
             if n_grow:
-                dpi = int(cfg.get("engines", {}).get("figure", {}).get("dpi", 300))
                 for r in figures:
                     if not r.get("image_path") or not r.get("bbox_grown"):
                         continue
-                    pix = d3[r["page_number"] - 1].get_pixmap(
-                        dpi=dpi, clip=pymupdf.Rect(*r["bounding_box"]))
-                    pix.save(str(core.out_root(cfg) / r["image_path"]))
-                    r["image_size"] = [pix.width, pix.height]
+                    # 外扩后按新框重渲染；_render_figure_png 会顺带做裁后处理，
+                    # 否则"扩"会把遮文字/收白边的结果整个覆盖掉（DOC-001 p1 实测）。
+                    _render_figure_png(d3[r["page_number"] - 1], r, cfg)
                     r.pop("bbox_grown", None)
             d3.close()
             if n_grow:
@@ -639,10 +769,15 @@ def main():
     ap.add_argument("--pdf-map", default="", help="外部语料映射 CSV：document_id,pdf_path")
     ap.add_argument("--outputs-root", default="", help="覆盖配置里的 outputs_root（绝对路径或相对框架目录）")
     ap.add_argument("--mineru", action="store_true", help="启用 MinerU 做表格内容增强（需已装 MinerU 环境）")
+    ap.add_argument("--ocr", action="store_true",
+                    help="对无文字层的页调用外部 PaddleOCR（需 environments.ocr 指向 OCR 环境）")
     ap.add_argument("--corrections", action="store_true", help="融合后生成表格校对表 processed/<DOC>/corrections.csv")
     ap.add_argument("--run-id", default="")
     ap.add_argument("--no-fuse", action="store_true")
     ap.add_argument("--no-report", action="store_true")
+    ap.add_argument("--export", action="store_true",
+                    help="额外产出交付视图（每篇一个文件夹：正文 txt / 表 csv / 图 公式截图 / 逐页可视化）")
+    ap.add_argument("--export-dir", default="", help="交付视图输出根；空=配置 paths.deliverable_dir")
     a = ap.parse_args()
 
     cfg = core.load_config(a.config or None)
@@ -653,6 +788,9 @@ def main():
         cfg.setdefault("paths", {})["outputs_root"] = str(Path(a.outputs_root).resolve())
     if a.mineru:
         cfg.setdefault("engines", {}).setdefault("mineru", {})["enabled"] = True
+    if a.ocr:
+        cfg.setdefault("engines", {}).setdefault("ocr", {})["allow_external"] = True
+        cfg["_force_ocr"] = True
 
     pdf_dir = core.resolve(cfg, "original_pdf_dir")
     pdf_map = _load_pdf_map(a.pdf_map) if a.pdf_map else {}
@@ -671,9 +809,17 @@ def main():
               "dpi": cfg.get("engines", {}).get("figure", {}).get("dpi"),
               "config": cfg.get("_config_path"),
               "pdf_map": {k: str(v) for k, v in pdf_map.items()} if pdf_map else None}
-    ctx = prov.create_run(cfg, [core.doc_id(d) for d in docs], params=params,
-                          parser="parsing_orchestrator", run_id=a.run_id or None,
-                          pdf_paths={core.doc_id(k): v for k, v in pdf_map.items()} or None)
+    try:
+        ctx = prov.create_run(cfg, [core.doc_id(d) for d in docs], params=params,
+                              parser="parsing_orchestrator", run_id=a.run_id or None,
+                              pdf_paths={core.doc_id(k): v for k, v in pdf_map.items()} or None)
+    except FileNotFoundError as e:
+        # 编号打错/语料不在约定目录时，RunContext 初始化阶段就会找不到 PDF，
+        # 别再抛一屏 traceback：直接告诉人"缺哪个编号、去哪找"
+        print(f"[无法开始] {e}")
+        print(f"  语料目录：{core.resolve(cfg, 'original_pdf_dir')}")
+        print("  检查 --docs 的编号，或用 --pdf-dir 指定语料目录、--pdf-map 指定映射表。")
+        raise SystemExit(2)
     print(f"run_id = {ctx.run_id}")
     print(f"outputs_root = {core.out_root(cfg)}")
     results = []
@@ -683,14 +829,24 @@ def main():
                 r = parse_one(d, cfg, ctx, a.pages, engines, pdf_path=pdf_map.get(d))
             except Exception as e:
                 traceback.print_exc()
+                if isinstance(e, PermissionError):
+                    # 桌面/文档/用户目录、系统盘根目录常被系统策略拒绝（WinError 5）
+                    print("[提示] 输出目录不可写：把 --outputs-root 指到普通磁盘目录"
+                          "（不要用桌面/文档/用户目录或系统盘根）。")
                 ctx.note(f"{d}: {type(e).__name__}: {e}")
                 r = {"document_id": core.doc_id(d), "error": f"{type(e).__name__}: {e}"}
             results.append(r)
             print(json.dumps(r, ensure_ascii=False))
         status = "success" if all("error" not in r for r in results) else "partial"
-        ctx.finish(status)
+        try:
+            ctx.finish(status)
+        except Exception as e:
+            print(f"[警告] run.json 写入失败（{type(e).__name__}: {e}），本次运行不完整")
     except Exception:
-        ctx.finish("failed")
+        try:
+            ctx.finish("failed")
+        except Exception:
+            pass
         raise
 
     if not a.no_fuse:
@@ -708,12 +864,27 @@ def main():
                 print(f"corrections failed {did}: {type(e).__name__}: {e}")
 
     if not a.no_report:
-        summary, md = quality_report.from_run(ctx.run_id, cfg)
-        rdir = core.out_root(cfg) / "reports" / ctx.run_id
-        rdir.mkdir(parents=True, exist_ok=True)
-        (rdir / "quality.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
-        (rdir / "quality.md").write_text(md, encoding="utf-8")
-        print(f"report -> {rdir / 'quality.md'}")
+        ok_n = sum(1 for r in results if "error" not in r)
+        if ok_n == 0:
+            # 全篇失败时不要产出"文档数 0 / 问题清单 无"的空报告：
+            # 那种报告读起来像"一切正常"，实际是根本没解析成功（踩过：输出目录不可写）。
+            print("[跳过报告] 本次没有任何成功文档（全部报错），不生成空报告；"
+                  "每篇的 error 见上面输出。")
+        else:
+            summary, md = quality_report.from_run(ctx.run_id, cfg)
+            rdir = core.out_root(cfg) / "reports" / ctx.run_id
+            rdir.mkdir(parents=True, exist_ok=True)
+            (rdir / "quality.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
+            (rdir / "quality.md").write_text(md, encoding="utf-8")
+            print(f"report -> {rdir / 'quality.md'}")
+
+    if a.export:
+        try:
+            rep = export_view.export_run(ctx.dir, cfg,
+                                         Path(a.export_dir).resolve() if a.export_dir else None)
+            print(f"deliverables -> {rep['dest']}（{len(rep['documents'])} 篇）")
+        except Exception as e:
+            print(f"export failed: {type(e).__name__}: {e}")
     print(f"\n完成：{len(results)} 篇；run={ctx.run_id}")
 
 
