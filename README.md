@@ -27,13 +27,13 @@
 # 1) 建环境（一次）：找 Python → 建 venv → 装依赖 → 探测 MinerU
 powershell -ExecutionPolicy Bypass -File .\bootstrap.ps1
 # 记下输出的解释器路径
-$PY = "<bootstrap 输出的 python.exe>"
+$PY = "bootstrap 输出的 python.exe 完整路径"
 
 # 2) 冒烟（4 页文档，约 4 秒）
 & $PY 04_Pipeline\parsing_orchestrator.py --docs 010
 
 # 3) 看结果
-#    07_Outputs/reports/<RUN>/quality.md   质量总表
+#    07_Outputs/reports/运行ID/quality.md   质量总表
 #    07_Outputs/processed/DOC-010/ir.jsonl 统一 IR（下游唯一需要的文件）
 ```
 
@@ -42,7 +42,7 @@ $PY = "<bootstrap 输出的 python.exe>"
 ### 验证安装是否成功（发布冒烟测试）
 
 ```powershell
-& $PY 06_Benchmark\smoke_test.py --pdf-dir <含 文献010.pdf / 文献013.pdf 的目录>
+& $PY 06_Benchmark\smoke_test.py --pdf-dir "D:\语料\含文献010与013的目录"
 # 12 项断言：依赖 → 两篇端到端 → 元素数量 → DOC-010 表2/表3 的 colspan/rowspan
 # 全 PASS 输出 "PASS 12/12"；退出码 0=通过，1=失败
 ```
@@ -159,7 +159,7 @@ v0.7.13 的最新交付（`DROP-20261213-170200`，5 篇 / 54 页）已按此口
 
 ## 六、如何扩展
 
-- **加引擎**：建 `03_Engines/<name>/parser.py` 实现 `parse_document(pdf,cfg,ctx,pages)`，在 `routing_rules.yaml` 注册，在 `多引擎解析规范.md` 记一行。
+- **加引擎**：建 `03_Engines/引擎名/parser.py` 实现 `parse_document(pdf,cfg,ctx,pages)`，在 `routing_rules.yaml` 注册，在 `多引擎解析规范.md` 记一行。
 - **改规则**：只改 `routing_rules.yaml`，并在 `PDF分类与路由规范.md` 第三节追加实测样例。
 - **改口径**：必须升 `PDF-R1A 规范` 版本（JSON），代码里不得出现第二套口径。
 - **加标注**：把 `06_Benchmark/ground_truth/annotations_template.csv` 复制为 `annotations.csv` 并按同目录 `README.md` 的字段说明填写，再跑 `evaluation_metrics.py`。
