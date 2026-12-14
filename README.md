@@ -3,7 +3,7 @@
 面向专业科技文献的**多模态 PDF 解析与结构化数据提取**框架（可复用工作流封装）。
 把 Test-1 项目中已验证的解析逻辑收拢为：**画像 → 路由 → 多引擎 → 融合 → 统一 IR → 质检**。
 
-- 版本：`0.6.6`（2026-12-09）；0.1.0 首版见 2026-12-06
+- 版本：`0.7.13`（2026-12-14）；0.1.0 首版见 2026-12-06
 - 规范：`PDF-R1A 数据规范 v1.0.0`
 - 环境：独立 venv（Python 3.10+，PyMuPDF / PyYAML / Pillow，不继承系统包）；用 `bootstrap.ps1` 一键建
 - 范围：**只做 PDF 解析**，不做术语/属性/知识图谱；不修改任何历史解析目录
@@ -37,7 +37,7 @@ $PY = "<bootstrap 输出的 python.exe>"
 #    07_Outputs/processed/DOC-010/ir.jsonl 统一 IR（下游唯一需要的文件）
 ```
 
-完整操作手册（语料怎么放、四种跑法、产物含义、A/B/C 口径、故障排查）见 **`RUNBOOK.md`**。
+完整操作手册（语料怎么放、四种跑法、产物含义、**质量报告怎么读（A/B/C/D 口径）**、故障排查）见 **`RUNBOOK.md`**。
 
 ### 验证安装是否成功（发布冒烟测试）
 
@@ -54,7 +54,7 @@ $PY = "<bootstrap 输出的 python.exe>"
 ## 二、目录结构
 
 ```
-PDF_Parsing_Framework/
+<repo>/                              ← 仓库根目录即框架根目录（本页文件均在此层）
 ├── 01_Methodology/            方法学 5 份（先跑通 RUNBOOK，再读这里）
 │   ├── 技术路线说明.md
 │   ├── PDF分类与路由规范.md
@@ -71,35 +71,45 @@ PDF_Parsing_Framework/
 │   ├── table_parser/          四层候选（ruled / cell_grid / text_cluster / caption_grid）
 │   │   └── grid.py            无框线表的列切分（全局竖向投影）
 │   ├── ocr_parser/            历史缓存 + 可选外部 OCR（ocr_worker.py）
-│   └── formula_parser/        编号锚定 + 截图
+│   ├── mineru_parser/         MinerU 适配（扫描件表格/正文外挂，默认关闭）
+│   └── formula_parser/        编号锚定 + 行带收边 + 分式区域补框（parser.py）
 ├── 04_Pipeline/
 │   ├── document_classification.py
 │   ├── parsing_orchestrator.py    ← 主入口
 │   ├── result_fusion.py
+│   ├── export_view.py             交付视图（08_Deliverables 的生成者；表导出 CSV + XLSX）
+│   ├── crosspage_merge.py         跨页组图拼接
 │   └── provenance_manager.py
 ├── 05_Quality_Control/
 │   ├── completeness_check.py
 │   ├── table_validation.py
 │   ├── image_validation.py
-│   └── quality_report.py
+│   ├── make_corrections.py
+│   └── quality_report.py          质量报告（A/B/C/D 口径 + 待办 + 抽检建议）
 ├── 06_Benchmark/
-│   ├── test_documents/manifest.csv   10 篇基准集
-│   ├── ground_truth/                 标注规范 + 空模板（尚未标注）
+│   ├── test_documents/manifest.csv   基准集清单
+│   ├── ground_truth/                 标注规范 + 模板 + 标注样本（annotations.csv 19 行）
 │   ├── evaluation_metrics.py         P/R/F1、CER、单元格准确率
+│   ├── audit_crops.py                ★ 交付前自检（图框过小/含正文、公式多行、表填充率）
+│   ├── smoke_test.py                 发布冒烟测试（12 项断言）
 │   └── benchmark_report.md           当前状态：no_ground_truth
-├── 07_Outputs/                       raw / processed / validated / reports（机器视角的证据库）
-├── 08_Deliverables/                  ★ 交付视图：每篇一个文件夹（正文 txt / 表 csv / 图·公式截图 / 逐页可视化）
+├── 07_Outputs/                       raw / processed / validated / reports（运行产物，不入库）
+├── 08_Cases/                         案例库（6 个 case + output_samples/review；raw_pdfs 不入库）
+├── 08_Deliverables/                  ★ 交付视图（运行时生成、不入库）：每篇一文件夹
+├── .github/workflows/smoke-test.yml  CI：每次 push 跑冒烟
 ├── framework_core.py                 配置、ID、溯源、IR、几何工具
+├── DEPENDENCIES.md                   依赖清单与版本锁（含可选环境的装法）
 ├── RUNBOOK.md                        ★ 操作手册（第一次用先看这个）
 ├── bootstrap.ps1                     一键建环境
-├── requirements.txt                  必需依赖（可选见 requirements-optional.txt）
-├── CHANGELOG.md                      版本与缺陷记录（D01–D31）
+├── .gitignore                        运行产物 / 原始 PDF / 缓存 不入库
+├── requirements.txt                  必需依赖（可选见 requirements-optional.txt，锁版本见 requirements-lock.txt）
+├── CHANGELOG.md                      版本与缺陷记录（D01–D62）
 └── README.md
 ```
 
 ---
 
-## 三、样例运行（v0.6.6 复核，2026-12-09）
+## 三、样例运行（历史基线 v0.6.6 复核，2026-12-09）
 
 同一次 run 覆盖五种典型文档：文字层双栏、文字层小样本、纯扫描件、劣质 OCR 层。
 
@@ -112,6 +122,8 @@ PDF_Parsing_Framework/
 | DOC-005 | text_layer（劣质 OCR 层） | 76 | 1784 | 14 | 36 | 0 | C | 上游 OCR 丢数字，表内容拉低；图 36/36 带编号 |
 
 各 run 的 `quality.md` 在 `07_Outputs/reports/`，可逐项复核。
+v0.7.13 的最新交付（`DROP-20261213-170200`，5 篇 / 54 页）已按此口径重跑；改动明细见 `CHANGELOG.md`，
+交付前自检（`audit_crops.py`）与质量报告读法见 `RUNBOOK.md` §4.54–§4.55。
 
 ---
 
@@ -128,7 +140,7 @@ PDF_Parsing_Framework/
 
 ---
 
-## 五、已知局限（v0.6.1 复核）
+## 五、已知局限（v0.7.13 复核）
 
 | 局限 | 状态 |
 |---|---|
@@ -136,7 +148,7 @@ PDF_Parsing_Framework/
 | 表格 `colspan` / 纵向合并还原 | **已解决**（v0.6.6，输出 `cell_spans`） |
 | 跨页续表只标记 `parent_id`/`page_span`，不拼接 | 未解决 |
 | 跨页组图不拼接 | **已解决**（v0.5.2 `crosspage_merge.py`） |
-| 公式多行会被拆成多条 | 未解决（按编号去重，文本可能不完整） |
+| 公式多行被拆条 / 错行 / 漏号 | **已解决**（v0.7.13 编号锚定 + 同 y0 碎片合并 + 行带收边） |
 | 图框上界吃正文（扫描件） | **已解决**（v0.6.6 `_trim_figure_top_text`） |
 | 扫描件的表/图无结构模型 | **部分解决**：接 MinerU 后表格有结构，图区可收紧；复杂表仍不可靠 |
 | 评测样本 | 已有 19 行 gold standard（13 通过 / 6 存疑）；见 `06_Benchmark/benchmark_report.md` |
@@ -166,4 +178,4 @@ PDF_Parsing_Framework/
 
 ## 八、版本与变更
 
-当前版本 `0.6.6`。完整的版本历史、每个版本修掉的缺陷（D01–D31）与根因分析见 **`CHANGELOG.md`**。
+当前版本 `0.7.13`（2026-12-14）。完整的版本历史、每个版本修掉的缺陷（D01–D62）与根因分析见 **`CHANGELOG.md`**。
